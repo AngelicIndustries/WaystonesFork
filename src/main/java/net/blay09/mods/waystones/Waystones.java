@@ -4,6 +4,7 @@ import net.blay09.mods.waystones.block.BlockWaystone;
 import net.blay09.mods.waystones.block.ItemBlockWaystone;
 import net.blay09.mods.waystones.block.TileWaystone;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
+import net.blay09.mods.waystones.compat.SupernovaWaystoneBlock;
 import net.blay09.mods.waystones.item.ItemReturnScroll;
 import net.blay09.mods.waystones.item.ItemWarpStone;
 import net.blay09.mods.waystones.network.NetworkHandler;
@@ -76,6 +77,7 @@ public class Waystones {
     public static boolean hasAntiqueAtlas = Loader.isModLoaded("antiqueatlas");
     public static boolean hasBiomic = Loader.isModLoaded("biomic");
     public static boolean hasBackhand = Loader.isModLoaded("backhand");
+    public static boolean hasSupernova = Loader.isModLoaded("supernova");
 
     public static boolean DEBUG_MODE;
 
@@ -95,21 +97,21 @@ public class Waystones {
             configuration.save();
         }
 
-        blockWaystone = new BlockWaystone();
+        blockWaystone = createWaystoneBlock(TileWaystone.VARIANT_STONE, "waystone");
         GameRegistry.registerBlock(blockWaystone, ItemBlockWaystone.class, "waystone");
-        blockWaystoneSandstone = new BlockWaystone(TileWaystone.VARIANT_SANDSTONE, "waystone_sandstone");
+        blockWaystoneSandstone = createWaystoneBlock(TileWaystone.VARIANT_SANDSTONE, "waystone_sandstone");
         GameRegistry.registerBlock(blockWaystoneSandstone, ItemBlockWaystone.class, "waystone_sandstone");
-        blockWaystoneMossy = new BlockWaystone(TileWaystone.VARIANT_MOSSY, "waystone_mossy");
+        blockWaystoneMossy = createWaystoneBlock(TileWaystone.VARIANT_MOSSY, "waystone_mossy");
         GameRegistry.registerBlock(blockWaystoneMossy, ItemBlockWaystone.class, "waystone_mossy");
-        blockWaystoneStonebrick = new BlockWaystone(TileWaystone.VARIANT_STONEBRICK, "waystone_stonebrick");
+        blockWaystoneStonebrick = createWaystoneBlock(TileWaystone.VARIANT_STONEBRICK, "waystone_stonebrick");
         GameRegistry.registerBlock(blockWaystoneStonebrick, ItemBlockWaystone.class, "waystone_stonebrick");
-        blockWaystoneMossyStonebrick = new BlockWaystone(
+        blockWaystoneMossyStonebrick = createWaystoneBlock(
             TileWaystone.VARIANT_MOSSY_STONEBRICK,
             "waystone_mossy_stonebrick");
         GameRegistry.registerBlock(blockWaystoneMossyStonebrick, ItemBlockWaystone.class, "waystone_mossy_stonebrick");
-        blockWaystoneNether = new BlockWaystone(TileWaystone.VARIANT_NETHER, "waystone_nether");
+        blockWaystoneNether = createWaystoneBlock(TileWaystone.VARIANT_NETHER, "waystone_nether");
         GameRegistry.registerBlock(blockWaystoneNether, ItemBlockWaystone.class, "waystone_nether");
-        blockWaystoneEnd = new BlockWaystone(TileWaystone.VARIANT_END, "waystone_end");
+        blockWaystoneEnd = createWaystoneBlock(TileWaystone.VARIANT_END, "waystone_end");
         GameRegistry.registerBlock(blockWaystoneEnd, ItemBlockWaystone.class, "waystone_end");
         GameRegistry.registerTileEntity(TileWaystone.class, MODID + ":waystone");
 
@@ -280,6 +282,12 @@ public class Waystones {
         if (hasAntiqueAtlas) {
             AntiqueAtlasMarkers.syncGlobalMarkers();
         }
+    }
+
+    // Supernova's interface is on a subclass, BlockWaystone can be loaded before FML strips @Optional interfaces
+    private static BlockWaystone createWaystoneBlock(int variant, String registryName) {
+        return hasSupernova ? SupernovaWaystoneBlock.create(variant, registryName)
+            : new BlockWaystone(variant, registryName);
     }
 
     public static WaystoneConfig getConfig() {
