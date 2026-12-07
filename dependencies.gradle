@@ -34,18 +34,18 @@
  * For more details, see https://docs.gradle.org/8.0.1/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
 dependencies {
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.23-GTNH:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.28-GTNH:dev")
     runtimeOnlyNonPublishable("industries.angelic.angellib:AngelLib:1.0.4")
     runtimeOnlyNonPublishable("curse.maven:archaicfix-677782:6785842")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.12.12:dev")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.49:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.12.15:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.51:dev")
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:xaeros-minimap-263420:6012805"))
     runtimeOnlyNonPublishable(rfg.deobf("com.github.mist475:Sound-Physics:1.1.1")) {
         exclude group: "io.github.legacymoddingmc", module: "unimixins"
     }
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975")) // 1.0.8-1.7.10
     devOnlyNonPublishable("com.github.GTNewHorizons:AntiqueAtlas:4.4.6-GTNH:dev")
-    compileOnly("industries.angelic.biomic:Biomic:670f20e-snapshot:dev") { transitive = false }
+    compileOnly("industries.angelic.biomic:Biomic:8206dd9-snapshot:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:Backhand:1.9.0:dev") { transitive = false }
     compileOnly("com.mitchej123:supernova:0.1.2:api") { transitive = false }
 
