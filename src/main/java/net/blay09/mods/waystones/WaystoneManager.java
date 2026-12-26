@@ -21,6 +21,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.play.server.S21PacketChunkData;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +30,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -306,7 +308,7 @@ public class WaystoneManager {
             return false;
         }
 
-        World targetWorld = MinecraftServer.getServer()
+        WorldServer targetWorld = MinecraftServer.getServer()
             .worldServerForDimension(resolvedWaystone.getDimensionId());
         int x = resolvedWaystone.getPos()
             .getX();
@@ -332,6 +334,15 @@ public class WaystoneManager {
                     resolvedWaystone.getDimensionId(),
                     new TeleporterNoPortalSeekBlock(
                         net.minecraftforge.common.DimensionManager.getWorld(resolvedWaystone.getDimensionId())));
+        }
+        // An elytra can move the player below the floor on the first tick if the terrain arrives after the position.
+        int chunkX = targetPos.getX() >> 4;
+        int chunkZ = targetPos.getZ() >> 4;
+        EntityPlayerMP traveler = (EntityPlayerMP) player;
+        if (!targetWorld.getPlayerManager()
+            .isPlayerWatchingChunk(traveler, chunkX, chunkZ)) {
+            traveler.playerNetServerHandler
+                .sendPacket(new S21PacketChunkData(targetWorld.getChunkFromChunkCoords(chunkX, chunkZ), true, 0xffff));
         }
         player.rotationYaw = getRotationYaw(facing);
         player.setPositionAndUpdate(targetPos.getX() + 0.5, targetPos.getY(), targetPos.getZ() + 0.5);
