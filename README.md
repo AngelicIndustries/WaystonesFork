@@ -14,9 +14,9 @@ Teleport back to activated waystones. For Survival, Adventure or Servers.
 ![forge](images/badges/forge.png)
 [![cord](images/badges/cord.png)](https://discord.gg/xAWCqGrguG)
 
-[![trailer](https://img.youtube.com/vi/3zaHQrlv-5o/0.jpg)](https://www.youtube.com/watch?v=3zaHQrlv-5o)
+[![trailer](https://img.youtube.com/vi/ncLNpDXD8WI/0.jpg)](https://www.youtube.com/watch?v=ncLNpDXD8WI)
 
-[![yt](images/icons/youtube.png) Trailer](https://www.youtube.com/watch?v=3zaHQrlv-5o)
+[![yt](images/icons/youtube.png) Trailer](https://www.youtube.com/watch?v=ncLNpDXD8WI)
 
 ![pretty](images/screenshots/pretty.png)
 ![variants](images/screenshots/variants.png)
