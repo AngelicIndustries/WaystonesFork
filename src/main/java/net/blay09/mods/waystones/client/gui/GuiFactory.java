@@ -47,6 +47,9 @@ public class GuiFactory implements IModGuiFactory {
                             .getCategory(WaystoneConfig.Categories.general)),
                     new ConfigElement(
                         WaystoneConfig.getRawConfig()
+                            .getCategory(WaystoneConfig.Categories.lodestone)),
+                    new ConfigElement(
+                        WaystoneConfig.getRawConfig()
                             .getCategory(WaystoneConfig.Categories.worldgen)),
                     new ConfigElement(
                         WaystoneConfig.getRawConfig()

@@ -18,7 +18,12 @@ public class WaystoneConfig {
     public static int teleportButtonY;
     public static boolean disableParticles;
     public static boolean disableTeleportSound;
-    public static boolean useEtFuturumCompassSound;
+    public static boolean enableWaystoneLocatorBar;
+    public static int locatorBarFadeTicks;
+    public static LocatorBarDisplay locatorBarDisplay;
+    public static boolean locatorBarShowNames;
+    public static boolean locatorBarCustomColors;
+    public static int locatorBarColor;
 
     public boolean teleportButton;
     public int teleportButtonCooldown;
@@ -39,6 +44,7 @@ public class WaystoneConfig {
     public boolean creativeModeOnly;
     public boolean setSpawnPoint;
     public boolean enableWaystoneCompasses;
+    public boolean enableSpellbindingCloth;
 
     public boolean globalNoCooldown;
     public boolean globalInterDimension;
@@ -88,10 +94,17 @@ public class WaystoneConfig {
         AUTO
     }
 
+    public enum LocatorBarDisplay {
+        DEFAULT,
+        TAB_FORCES,
+        TAB_ONLY
+    }
+
     public static class Categories {
 
         public static final String general = "general";
         public static final String client = "client";
+        public static final String lodestone = "lodestone";
         public static final String journeyMap = "journeymap";
         public static final String worldgen = "worldgen";
         public static final String xaeroMinimap = "xaerominimap";
@@ -153,11 +166,6 @@ public class WaystoneConfig {
             Categories.client,
             false,
             "If true, waystone teleports will not play the teleport sound.");
-        useEtFuturumCompassSound = config.getBoolean(
-            "useEtFuturumCompassSound",
-            Categories.client,
-            true,
-            "Use the lodestone compass sound from Et Futurum Requiem when available. Otherwise play the XP orb sound.");
         menusPauseGame = config.getBoolean(
             "menusPauseGame",
             Categories.client,
@@ -179,11 +187,7 @@ public class WaystoneConfig {
             86400,
             "The cooldown between teleports from placed waystones in seconds. Independent of the Warp Stone item and inventory teleport button. Set to 0 to disable.");
 
-        enableWaystoneCompasses = config.getBoolean(
-            "enableWaystoneCompasses",
-            Categories.general,
-            true,
-            "Right-click a named waystone with a compass to track it. Disabling this preserves existing bindings.");
+        loadLodestoneConfig(config);
         setSpawnPoint = config.getBoolean(
             "setSpawnPoint",
             Categories.general,
@@ -338,12 +342,12 @@ public class WaystoneConfig {
             "journeyMapWaypointRandomColor",
             Categories.journeyMap,
             true,
-            "If true, JourneyMap waypoint colors are derived from the Waystone name instead of using the fixed color.");
+            "If true, new JourneyMap waypoints use a color derived from the waystone name. Existing colors are preserved.");
         journeyMapWaypointColor = config.getString(
             "journeyMapWaypointColor",
             Categories.journeyMap,
             "7FDBFF",
-            "Fixed JourneyMap waypoint color as a hex RGB value. Accepts values like 7FDBFF or #7FDBFF.");
+            "Fixed color for new JourneyMap waypoints as a hex RGB value. Accepts values like 7FDBFF or #7FDBFF.");
         journeyMapWaypointYOffset = config.getInt(
             "journeyMapWaypointYOffset",
             Categories.journeyMap,
@@ -376,14 +380,14 @@ public class WaystoneConfig {
             "xaeroMinimapWaypointRandomColor",
             Categories.xaeroMinimap,
             true,
-            "If true, Xaero's Minimap waypoint colors are derived from the Waystone name instead of using the fixed color.");
+            "If true, new Xaero's Minimap waypoints use a color derived from the waystone name. Existing colors are preserved.");
         xaeroMinimapWaypointColor = config.getInt(
             "xaeroMinimapWaypointColor",
             Categories.xaeroMinimap,
             11,
             0,
             15,
-            "Fixed Xaero's Minimap waypoint color index. Uses Xaero's 0-15 color palette.");
+            "Fixed color index for new Xaero's Minimap waypoints. Uses Xaero's 0-15 color palette.");
         xaeroMinimapWaypointYOffset = config.getInt(
             "xaeroMinimapWaypointYOffset",
             Categories.xaeroMinimap,
@@ -427,6 +431,68 @@ public class WaystoneConfig {
                 + "Format: structure=<id>;chance=<0..1>;type=<auto|stone|sandy|mossy|stonebrick|mossystonebrick|nether|end>;"
                 + "name=<override>;forceGlobal=<true|false>;autoActivateGlobal=<true|false>;"
                 + "dimensionWhitelist=<*|0,-1,1>;biomeWhitelist=<*|2,17,21>");
+    }
+
+    private void loadLodestoneConfig(Configuration config) {
+        String category = Categories.lodestone;
+        if (!config.hasKey(category, "enableWaystoneCompasses"))
+            config.moveProperty(Categories.general, "enableWaystoneCompasses", category);
+        // The binding sound now comes from MCLib on all clients.
+        String oldSound = "useEtFuturumCompassSound";
+        if (config.hasKey(Categories.client, oldSound)) config.getCategory(Categories.client)
+            .remove(oldSound);
+        if (config.hasKey(category, oldSound)) config.getCategory(category)
+            .remove(oldSound);
+
+        enableWaystoneCompasses = config.getBoolean(
+            "enableWaystoneCompasses",
+            category,
+            true,
+            "Server setting. Right-click a named waystone with a compass to track it. Disabling this preserves existing bindings.");
+        enableSpellbindingCloth = config.getBoolean(
+            "enableSpellbindingCloth",
+            category,
+            true,
+            "Server setting. Allow Botania's Spellbinding Cloth to unbind waystone compasses in a crafting grid.");
+        enableWaystoneLocatorBar = config.getBoolean(
+            "enableWaystoneLocatorBar",
+            category,
+            true,
+            "Client setting. Show waystones tracked by compasses in your inventory in place of the XP bar.");
+        locatorBarFadeTicks = config.getInt(
+            "locatorBarFadeTicks",
+            category,
+            5,
+            0,
+            20,
+            "Client setting. Fade between the XP and locator bars over this many ticks (20 per second). Set to 0 for an instant switch.");
+        String mode = config.getString(
+            "locatorBarDisplay",
+            category,
+            "DEFAULT",
+            "Client setting. DEFAULT shows XP briefly when it changes. TAB_FORCES lets the player list key override XP. TAB_ONLY requires holding that key.",
+            new String[] { "DEFAULT", "TAB_FORCES", "TAB_ONLY" });
+        locatorBarDisplay = LocatorBarDisplay.DEFAULT;
+        for (LocatorBarDisplay value : LocatorBarDisplay.values()) {
+            if (value.name()
+                .equalsIgnoreCase(mode)) locatorBarDisplay = value;
+        }
+        locatorBarShowNames = config.getBoolean(
+            "locatorBarShowNames",
+            category,
+            true,
+            "Client setting. Hold the player list key to show the name of the marker closest to the center.");
+        locatorBarCustomColors = config.getBoolean(
+            "locatorBarCustomColors",
+            category,
+            true,
+            "Client setting. Allow #RRGGBB or Minecraft color codes in compass names to override marker colors.");
+        String color = config.getString(
+            "locatorBarColor",
+            category,
+            "random",
+            "Client setting. Use random for a stable color per waystone, or enter a six-digit RGB hex color.");
+        locatorBarColor = color.matches("#?[0-9a-fA-F]{6}") ? Integer.parseInt(color.replace("#", ""), 16) : -1;
     }
 
     private static UnnamedWaystoneNaming parseUnnamedWaystoneNaming(String value) {
@@ -475,6 +541,7 @@ public class WaystoneConfig {
         config.nameEndings = readStrings(buf);
         config.nameBiomeWords = readStrings(buf);
         config.enableWaystoneCompasses = buf.isReadable() && buf.readBoolean();
+        config.enableSpellbindingCloth = buf.isReadable() && buf.readBoolean();
         return config;
     }
 
@@ -513,6 +580,7 @@ public class WaystoneConfig {
         writeStrings(buf, nameEndings);
         writeStrings(buf, nameBiomeWords);
         buf.writeBoolean(enableWaystoneCompasses);
+        buf.writeBoolean(enableSpellbindingCloth);
     }
 
     private static String[] readStrings(ByteBuf buf) {

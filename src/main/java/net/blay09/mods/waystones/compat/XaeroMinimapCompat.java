@@ -33,11 +33,10 @@ public class XaeroMinimapCompat {
             }
 
             Object waypoint = findWaypointByName(currentWorld, waystoneName);
-            int color = resolveWaypointColor(waystoneName);
             if (waypoint != null) {
-                updateWaypoint(waypoint, waystoneName, pos, color);
+                updateWaypoint(waypoint, waystoneName, pos);
             } else {
-                addWaypoint(currentWorld, createWaypoint(waystoneName, pos, color));
+                addWaypoint(currentWorld, createWaypoint(waystoneName, pos));
             }
 
             saveWaypoints(waypointsManager, currentWorld);
@@ -69,7 +68,7 @@ public class XaeroMinimapCompat {
                 return;
             }
 
-            updateWaypoint(waypoint, newWaystoneName, pos, resolveWaypointColor(newWaystoneName));
+            updateWaypoint(waypoint, newWaystoneName, pos);
             saveWaypoints(waypointsManager, currentWorld);
         } catch (Exception e) {
             if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
@@ -153,7 +152,7 @@ public class XaeroMinimapCompat {
         return null;
     }
 
-    private static Object createWaypoint(String waystoneName, BlockPos pos, int color) throws Exception {
+    private static Object createWaypoint(String waystoneName, BlockPos pos) throws Exception {
         Class<?> waypointClass = Class.forName("xaero.common.minimap.waypoints.Waypoint");
         Constructor<?> constructor = waypointClass
             .getConstructor(Integer.TYPE, Integer.TYPE, Integer.TYPE, String.class, String.class, Integer.TYPE);
@@ -163,10 +162,10 @@ public class XaeroMinimapCompat {
             pos.getZ(),
             waystoneName,
             getWaypointSymbol(waystoneName),
-            color);
+            resolveWaypointColor(waystoneName));
     }
 
-    private static void updateWaypoint(Object waypoint, String waystoneName, BlockPos pos, int color) throws Exception {
+    private static void updateWaypoint(Object waypoint, String waystoneName, BlockPos pos) throws Exception {
         Class<?> waypointClass = waypoint.getClass();
         waypointClass.getMethod("setX", Integer.TYPE)
             .invoke(waypoint, pos.getX());
@@ -178,8 +177,6 @@ public class XaeroMinimapCompat {
             .invoke(waypoint, waystoneName);
         waypointClass.getMethod("setSymbol", String.class)
             .invoke(waypoint, getWaypointSymbol(waystoneName));
-        waypointClass.getMethod("setColor", Integer.TYPE)
-            .invoke(waypoint, color);
         waypointClass.getMethod("setDisabled", Boolean.TYPE)
             .invoke(waypoint, false);
     }

@@ -48,3 +48,8 @@ extensions.configure<PublishingExtension> {
         }
     }
 }
+
+tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
+    // AssetDirector does not use the optional CodeChicken inventory helpers.
+    exclude("makamys/mclib/ccl/**")
+}

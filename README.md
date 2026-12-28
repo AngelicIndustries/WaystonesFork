@@ -47,8 +47,12 @@ Teleport back to activated waystones. For Survival, Adventure or Servers.
 * Sandstone, Mossy, (Mossy) Stonebrick, Netherbrick, Endstone Waystone variants.
 * Journeymap and Xaero's Minimap integration: adding waypoints upon interaction with Waystones
 * Antique Atlas integration: Waystone markers on atlases, village icons in the Waystone menu.
-* Compass tracking inspired by Minecraft's lodestone. Right-click a named waystone with a vanilla compass to track it. Use the compass on another waystone to change its target. The needle spins if the waystone breaks or is in another dimension. Set `enableWaystoneCompasses` to `false` to disable tracking and binding without losing existing bindings.
-  * With Et Futurum Requiem, binding uses the lodestone sound when available. Set `useEtFuturumCompassSound` to `false` in the client config to keep the XP orb sound.
+* Compass tracking inspired by Minecraft's lodestone. Right-click a named waystone with a vanilla compass to track it. Use the compass on another waystone to change its target. The needle spins if the waystone breaks or is in another dimension.
+  * The locator bar shows waystones tracked by compasses in your inventory. Hold the player list key (Tab by default) to see the name of the marker closest to the center. Rename a compass to `Home #00FF8F` or `&aHome` to set its label and color.
+  * The transition between the XP and locator bars takes 5 ticks by default. Set `locatorBarFadeTicks` to `0` for an instant switch.
+  * With Botania, craft a bound compass with Spellbinding Cloth to clear its target and keep its name. This also works for broken bindings. Servers can disable the recipe with `enableSpellbindingCloth`.
+  * In the `lodestone` config category, set `locatorBarDisplay` to `TAB_ONLY` to keep the XP bar until you hold Tab, or `TAB_FORCES` to let Tab override the temporary XP display. Set `enableWaystoneLocatorBar` to `false` to hide the bar. Servers can disable tracking and binding with `enableWaystoneCompasses` without losing existing bindings.
+  * Waystones-X includes [MCLib](https://github.com/makamys/MCLib) to load the locator bar, arrows and compass lock sound from Minecraft 1.21.10. The first client launch can download and cache the 1.21.10 client jar and sound. If those resources are unavailable, the XP bar and orb sound still work.
 
 ### Teleport cooldowns:
 `waystoneCooldown` sets the cooldown for placed waystones in seconds (default `0`, disabled). The handheld Warp Stone and inventory button use separate cooldowns.
@@ -92,6 +96,7 @@ Currently supported `structure` ids:
 * New textures by DarkBum.
 * kuzuanpa for some bugfixes.
 * Textures and ideas from [BetterWaystonesMenu](https://github.com/Loxoz/BetterWaystonesMenu/tree/1.18.2).
+* Locator bar behavior and marker sprites from [Locator Lodestones](https://github.com/PneumonoIsNotAvailable/LocatorLodestones) by Pneumono_ ([MIT license](src/main/resources/META-INF/LICENSE-LocatorLodestones.txt)).
 * brandyyn for some fixes.
 * Omgise for Chinese translation.
 * [GT:NH buildscript](https://github.com/GTNewHorizons/ExampleMod1.7.10).

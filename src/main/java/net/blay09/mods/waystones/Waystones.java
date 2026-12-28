@@ -3,11 +3,12 @@ package net.blay09.mods.waystones;
 import net.blay09.mods.waystones.block.BlockWaystone;
 import net.blay09.mods.waystones.block.ItemBlockWaystone;
 import net.blay09.mods.waystones.block.TileWaystone;
+import net.blay09.mods.waystones.client.LodestoneAssets;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
-import net.blay09.mods.waystones.compat.EtFuturumCompassSound;
 import net.blay09.mods.waystones.compat.SupernovaWaystoneBlock;
 import net.blay09.mods.waystones.item.ItemReturnScroll;
 import net.blay09.mods.waystones.item.ItemWarpStone;
+import net.blay09.mods.waystones.item.UnbindCompassRecipe;
 import net.blay09.mods.waystones.network.NetworkHandler;
 import net.blay09.mods.waystones.varinstances.VarInstanceClient;
 import net.blay09.mods.waystones.varinstances.VarInstanceCommon;
@@ -33,11 +34,12 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
+import makamys.mclib.core.MCLib;
 
 @Mod(
     modid = Waystones.MODID,
     name = "Waystones-X",
-    dependencies = "required-after:unimixins@[0.3.1,);after:etfuturum",
+    dependencies = "required-after:unimixins@[0.3.1,)",
     guiFactory = "net.blay09.mods.waystones.client.gui.GuiFactory",
     customProperties = { @Mod.CustomProperty(k = "license", v = "LGPLv3"),
         @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/AngelicIndustries/WaystonesFork/issues"),
@@ -85,11 +87,9 @@ public class Waystones {
 
     @Mod.EventHandler
     public void construct(FMLConstructionEvent event) {
-        // AssetDirector collects sound requests before pre-init.
+        MCLib.init();
         if (event.getSide()
-            .isClient() && Loader.isModLoaded("etfuturum")) {
-            EtFuturumCompassSound.register();
-        }
+            .isClient()) LodestoneAssets.register();
     }
 
     @Mod.EventHandler
@@ -146,6 +146,8 @@ public class Waystones {
 
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        if (Loader.isModLoaded("Botania")) UnbindCompassRecipe.register();
+
         if (instance.config.allowReturnScrolls) {
             GameRegistry.addRecipe(
                 new ShapedOreRecipe(

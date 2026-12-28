@@ -15,6 +15,7 @@ import net.blay09.mods.waystones.client.gui.GuiWaystoneName;
 import net.blay09.mods.waystones.client.render.RenderWaystone;
 import net.blay09.mods.waystones.client.render.WaystoneBlockRenderer;
 import net.blay09.mods.waystones.client.render.WaystoneCompassRenderer;
+import net.blay09.mods.waystones.client.render.WaystoneLocatorBar;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
 import net.blay09.mods.waystones.mixins.early.minecraft.AccessorGuiScreen;
 import net.blay09.mods.waystones.util.WaystoneEntry;
@@ -23,6 +24,7 @@ import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
@@ -37,6 +39,7 @@ import com.google.common.collect.Lists;
 import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -51,6 +54,13 @@ public class ClientProxy extends CommonProxy {
         super.preInit(event);
         MinecraftForge.EVENT_BUS.register(this);
         MinecraftForge.EVENT_BUS.register(new WaystoneCompassRenderer());
+        WaystoneLocatorBar locator = new WaystoneLocatorBar();
+        ((IReloadableResourceManager) Minecraft.getMinecraft()
+            .getResourceManager()).registerReloadListener(locator);
+        MinecraftForge.EVENT_BUS.register(locator);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(locator);
 
         ClientRegistry.bindTileEntitySpecialRenderer(TileWaystone.class, new RenderWaystone());
         RenderingRegistry.registerBlockHandler(WaystoneBlockRenderer.RENDER_ID, new WaystoneBlockRenderer());

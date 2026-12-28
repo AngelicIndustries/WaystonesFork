@@ -17,6 +17,7 @@ public enum Mixins implements IMixins {
             "minecraft.MixinWorldGenSpikes")
         .addClientMixins(
             "minecraft.MixinCompassIcon",
+            "minecraft.AccessorActiveRenderInfo",
             "minecraft.AccessorGuiContainer",
             "minecraft.AccessorGuiScreen",
             "minecraft.AccessorResourcePackRepository",

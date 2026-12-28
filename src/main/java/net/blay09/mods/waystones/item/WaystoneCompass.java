@@ -26,7 +26,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public class WaystoneCompass {
 
     public static final String BIND_SOUND = Waystones.MODID + ":compass.bind";
-    private static final String TAG = "WaystonesTarget";
+    static final String TAG = "WaystonesTarget";
 
     private final Set<Entity> displays = Collections.newSetFromMap(new WeakHashMap<>());
 

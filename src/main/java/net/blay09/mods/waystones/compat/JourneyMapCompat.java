@@ -1,162 +1,163 @@
 package net.blay09.mods.waystones.compat;
 
 import java.awt.Color;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Collection;
+import java.util.Properties;
 
 import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.util.BlockPos;
 
 import cpw.mods.fml.common.Loader;
+import journeymap.client.data.WaypointsData;
+import journeymap.client.io.FileHandler;
+import journeymap.client.model.Waypoint;
+import journeymap.client.waypoint.WaypointStore;
 
 public class JourneyMapCompat {
 
     private static final int DEFAULT_WAYPOINT_COLOR = 0x7FDBFF;
 
     public static void addOrUpdateWaypoint(String waystoneName, int dimensionId, BlockPos pos) {
-        if (!WaystoneConfig.journeyMapWaypoints || !Loader.isModLoaded("journeymap")) {
-            return;
-        }
-
-        try {
-            if (!isManagerEnabled()) {
-                return;
-            }
-
-            Object waypointStore = getWaypointStore();
-            if (waypointStore == null || !hasLoaded(waypointStore)) {
-                return;
-            }
-
-            Object waypoint = findWaypointByName(waypointStore, waystoneName);
-            int color = resolveWaypointColor(waystoneName);
-            if (waypoint != null) {
-                updateWaypoint(waypoint, waystoneName, dimensionId, pos, color);
-            } else {
-                waypoint = createWaypoint(waystoneName, dimensionId, pos, color);
-            }
-
-            if (waypoint != null) {
-                saveWaypoint(waypointStore, waypoint);
-            }
-        } catch (Exception e) {
-            if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
-                Waystones.LOG.warn("Failed to update JourneyMap waypoint for {}", waystoneName, e);
-            }
-        }
+        sync(null, waystoneName, dimensionId, pos);
     }
 
     public static void renameWaypoint(String oldWaystoneName, String newWaystoneName, int dimensionId, BlockPos pos) {
-        if (!WaystoneConfig.journeyMapWaypoints || !Loader.isModLoaded("journeymap")) {
-            return;
-        }
+        sync(oldWaystoneName, newWaystoneName, dimensionId, pos);
+    }
 
+    private static void sync(String oldName, String name, int dimension, BlockPos pos) {
+        if (!WaystoneConfig.journeyMapWaypoints || !Loader.isModLoaded("journeymap")) return;
         try {
-            if (!isManagerEnabled()) {
-                return;
-            }
-
-            Object waypointStore = getWaypointStore();
-            if (waypointStore == null || !hasLoaded(waypointStore)) {
-                return;
-            }
-
-            Object waypoint = findWaypointByName(waypointStore, oldWaystoneName);
-            if (waypoint == null) {
-                return;
-            }
-
-            updateWaypoint(waypoint, newWaystoneName, dimensionId, pos, resolveWaypointColor(newWaystoneName));
-            saveWaypoint(waypointStore, waypoint);
-        } catch (Exception e) {
+            Integration.sync(oldName, name, dimension, pos);
+        } catch (IOException | RuntimeException | LinkageError e) {
             if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
-                Waystones.LOG
-                    .warn("Failed to rename JourneyMap waypoint from {} to {}", oldWaystoneName, newWaystoneName, e);
+                Waystones.LOG.warn("Failed to update JourneyMap waypoint for {}", name, e);
             }
         }
     }
 
-    private static boolean isManagerEnabled() throws Exception {
-        Class<?> waypointsDataClass = Class.forName("journeymap.client.data.WaypointsData");
-        Method isManagerEnabled = waypointsDataClass.getMethod("isManagerEnabled");
-        return (Boolean) isManagerEnabled.invoke(null);
-    }
+    // Keep JourneyMap types out of the class loaded by the packet handlers.
+    private static class Integration {
 
-    private static Object getWaypointStore() throws Exception {
-        Class<?> waypointStoreClass = Class.forName("journeymap.client.waypoint.WaypointStore");
-        Method instanceMethod = waypointStoreClass.getMethod("instance");
-        return instanceMethod.invoke(null);
-    }
+        static void sync(String oldName, String name, int dimension, BlockPos pos) throws IOException {
+            if (!WaypointsData.isManagerEnabled()) return;
+            WaypointStore store = WaypointStore.instance();
+            if (store == null || !store.hasLoaded()) return;
 
-    private static boolean hasLoaded(Object waypointStore) throws Exception {
-        Method hasLoadedMethod = waypointStore.getClass()
-            .getMethod("hasLoaded");
-        return (Boolean) hasLoadedMethod.invoke(waypointStore);
-    }
+            // Remember the exact ID across Y offset changes. A different waypoint above
+            // or below this block may have the same name, even in the same dimension.
+            Path index = FileHandler.getWaypointDir()
+                .toPath()
+                .resolveSibling("waystones.properties");
+            Properties links = new Properties();
+            if (Files.exists(index)) {
+                try (InputStream input = Files.newInputStream(index)) {
+                    links.load(input);
+                }
+            }
+            String key = dimension + "," + pos.getX() + "," + pos.getY() + "," + pos.getZ();
+            String linkedId = links.getProperty(key);
+            Collection<Waypoint> all = store.getAll();
+            Waypoint original = find(all, oldName == null ? name : oldName, dimension, pos, linkedId);
+            Waypoint edited;
+            if (original == null) {
+                // A rename is broadcast to everyone, including players without a waypoint.
+                if (oldName != null) return;
+                edited = new Waypoint(
+                    name,
+                    pos.getX(),
+                    getWaypointY(pos),
+                    pos.getZ(),
+                    new Color(resolveWaypointColor(name)),
+                    Waypoint.Type.Normal,
+                    dimension);
+            } else {
+                edited = new Waypoint(original);
+                edited.setIcon(original.getIcon());
+                edited.setName(name);
+                edited.setLocation(pos.getX(), getWaypointY(pos), pos.getZ(), dimension);
+            }
 
-    private static Object findWaypointByName(Object waypointStore, String waystoneName) throws Exception {
-        Method getAllMethod = waypointStore.getClass()
-            .getMethod("getAll");
-        Collection<?> waypoints = (Collection<?>) getAllMethod.invoke(waypointStore);
-        if (waypoints == null) {
-            return null;
-        }
-
-        for (Object waypoint : waypoints) {
-            Method getNameMethod = waypoint.getClass()
-                .getMethod("getName");
-            if (waystoneName.equals(getNameMethod.invoke(waypoint))) {
-                return waypoint;
+            if (original == null || !edited.getId()
+                .equals(original.getId())) {
+                // IDs omit the dimension and filenames replace some characters with underscores.
+                String fileName = edited.getFileName();
+                for (Waypoint other : all) {
+                    if (other != original && other.getFileName()
+                        .equalsIgnoreCase(fileName)) return;
+                }
+                replace(store, original, edited);
+                if (edited.isDirty()) return;
+            }
+            if (!edited.getId()
+                .equals(linkedId)) {
+                links.setProperty(key, edited.getId());
+                writeLinks(index, links);
             }
         }
 
-        return null;
-    }
+        private static Waypoint find(Collection<Waypoint> all, String name, int dimension, BlockPos pos,
+            String linkedId) {
+            Waypoint exact = null;
+            for (Waypoint point : all) {
+                if (!name.equals(point.getName()) || point.getType() != Waypoint.Type.Normal
+                    || point.isReadOnly()
+                    || !point.getDimensions()
+                        .contains(dimension))
+                    continue;
+                boolean linked = point.getId()
+                    .equals(linkedId);
+                if (!linked && point.getY() != getWaypointY(pos)) continue;
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private static Object createWaypoint(String waystoneName, int dimensionId, BlockPos pos, int color)
-        throws Exception {
-        Class<?> waypointClass = Class.forName("journeymap.client.model.Waypoint");
-        Class<? extends Enum> typeClass = (Class<? extends Enum>) Class.forName("journeymap.client.model.Waypoint$Type")
-            .asSubclass(Enum.class);
-        Constructor<?> constructor = waypointClass.getConstructor(
-            String.class,
-            Integer.TYPE,
-            Integer.TYPE,
-            Integer.TYPE,
-            Color.class,
-            typeClass,
-            Integer.class);
-        Object normalType = Enum.valueOf(typeClass, "Normal");
-        return constructor.newInstance(
-            waystoneName,
-            pos.getX(),
-            getWaypointY(pos),
-            pos.getZ(),
-            new Color(color),
-            normalType,
-            Integer.valueOf(dimensionId));
-    }
+                // getX/getZ use the viewing player's dimension. Generate the expected ID
+                // in the actual target dimension, including Nether scaling for remote renames.
+                Waypoint probe = new Waypoint(point);
+                probe.setLocation(pos.getX(), point.getY(), pos.getZ(), dimension);
+                if (!probe.getId()
+                    .equals(point.getId())) continue;
+                if (linked) return point;
+                exact = point; // Waypoints created before the index must match all coordinates.
+            }
+            return exact;
+        }
 
-    private static void updateWaypoint(Object waypoint, String waystoneName, int dimensionId, BlockPos pos, int color)
-        throws Exception {
-        Class<?> waypointClass = waypoint.getClass();
-        waypointClass.getMethod("setName", String.class)
-            .invoke(waypoint, waystoneName);
-        waypointClass.getMethod("setLocation", Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE)
-            .invoke(waypoint, pos.getX(), getWaypointY(pos), pos.getZ(), dimensionId);
-        waypointClass.getMethod("setColor", Integer.class)
-            .invoke(waypoint, Integer.valueOf(color));
-        waypointClass.getMethod("setEnable", Boolean.TYPE)
-            .invoke(waypoint, true);
-    }
+        private static void writeLinks(Path index, Properties links) throws IOException {
+            Path temp = Files.createTempFile(index.getParent(), "waystones-", ".tmp");
+            try {
+                try (OutputStream output = Files.newOutputStream(temp)) {
+                    links.store(output, "Waystone dimension,x,y,z to JourneyMap waypoint ID");
+                }
+                Files.move(temp, index, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        }
 
-    private static void saveWaypoint(Object waypointStore, Object waypoint) throws Exception {
-        waypointStore.getClass()
-            .getMethod("save", waypoint.getClass())
-            .invoke(waypointStore, waypoint);
+        private static void replace(WaypointStore store, Waypoint original, Waypoint edited) {
+            // Removing an old ID that shares the new filename would delete the new file.
+            boolean sameFile = original != null && original.getFileName()
+                .equalsIgnoreCase(edited.getFileName());
+            if (sameFile) store.remove(original);
+            edited.setDirty(true);
+            try {
+                store.save(edited);
+            } finally {
+                // JourneyMap clears dirty only after a successful write.
+                if (edited.isDirty()) {
+                    store.remove(edited);
+                    if (sameFile) store.save(original);
+                } else if (original != null && !sameFile) {
+                    store.remove(original);
+                }
+            }
+        }
     }
 
     private static int resolveWaypointColor(String waystoneName) {
