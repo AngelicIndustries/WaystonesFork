@@ -5,6 +5,7 @@ import java.util.Random;
 
 import net.blay09.mods.waystones.CommonProxy;
 import net.blay09.mods.waystones.PlayerWaystoneData;
+import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.WaystoneManager;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.block.TileWaystone;
@@ -37,6 +38,7 @@ import net.minecraftforge.common.MinecraftForge;
 import com.google.common.collect.Lists;
 
 import cpw.mods.fml.client.FMLClientHandler;
+import cpw.mods.fml.client.event.ConfigChangedEvent;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -237,5 +239,22 @@ public class ClientProxy extends CommonProxy {
     @Override
     public int getWaystoneRenderId() {
         return WaystoneBlockRenderer.RENDER_ID;
+    }
+
+    public static void applyLocalSettings() {
+        Minecraft mc = Minecraft.getMinecraft();
+        // On a remote server, reload client preferences without overwriting the synced settings.
+        WaystoneConfig local = mc.theWorld != null && !mc.isIntegratedServerRunning() ? new WaystoneConfig()
+            : Waystones.getConfig();
+        local.reloadLocal(Waystones.configuration);
+        Waystones.varInstanceCommon.rebuildCaches();
+        Waystones.varInstanceClient.rebuildOverlayClipBoundsCache();
+    }
+
+    // The native Done button handles its named config. Generic editors send a file-wide event.
+    @SubscribeEvent
+    public void onConfigChanged(ConfigChangedEvent.PostConfigChangedEvent event) {
+        if (!Waystones.MODID.equals(event.modID) || event.configID != null) return;
+        applyLocalSettings();
     }
 }
