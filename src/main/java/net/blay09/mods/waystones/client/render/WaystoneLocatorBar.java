@@ -16,6 +16,7 @@ import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.WaystoneConfig.LocatorBarDisplay;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.client.LodestoneAssets;
+import net.blay09.mods.waystones.compat.WaypointColors;
 import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.mixins.early.minecraft.AccessorActiveRenderInfo;
 import net.blay09.mods.waystones.util.BlockPos;
@@ -129,16 +130,32 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
     }
 
     private void refreshMarkers() {
-        Map<Long, Marker> targets = new LinkedHashMap<>();
+        Map<BlockPos, Marker> targets = new LinkedHashMap<>();
+        ItemStack held = player.getHeldItem();
         // Backhand's offhand is also a slot in mainInventory.
         for (ItemStack stack : player.inventory.mainInventory) {
             NBTTagCompound target = WaystoneCompass.binding(stack);
             if (target == null || target.getBoolean("Broken") || target.getInteger("Dimension") != dimension) continue;
-            long pos = target.getLong("Position");
-            targets.put(pos, new Marker(BlockPos.fromLong(pos), stack, target.getString("Name")));
+            BlockPos pos = BlockPos.fromLong(target.getLong("Position"));
+            Marker marker = new Marker(pos, stack, target.getString("Name"), stack == held);
+            Marker previous = targets.get(pos);
+            if (previous == null || marker.priority > previous.priority) targets.put(pos, marker);
         }
         markers.clear();
-        markers.addAll(targets.values());
+        if (targets.isEmpty()) return;
+
+        WaypointColors lookup = new WaypointColors();
+        for (Marker marker : targets.values()) {
+            if (marker.color == -1) lookup.request(marker.pos, marker.waystoneName);
+        }
+        Map<BlockPos, Integer> colors = lookup.resolve(dimension);
+        for (Marker marker : targets.values()) {
+            if (marker.color == -1) {
+                Integer waypoint = colors.get(marker.pos);
+                marker.color = waypoint != null ? waypoint : Marker.defaultColor(marker.pos);
+            }
+            markers.add(marker);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -311,20 +328,25 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
 
         private final BlockPos pos;
         private final String name;
-        private final int color;
+        private final String waystoneName;
+        private final int priority;
+        private int color;
         private double distanceSq;
 
-        Marker(BlockPos pos, ItemStack stack, String waystoneName) {
+        Marker(BlockPos pos, ItemStack stack, String waystoneName, boolean held) {
+            this.waystoneName = waystoneName;
             this.pos = pos;
             String custom = stack.hasDisplayName() ? stack.getDisplayName() : "";
             String label = CODE.matcher(custom)
                 .replaceAll("")
                 .trim();
             name = label.isEmpty() ? waystoneName : label;
-            color = 0xFF000000 | colorFor(custom, pos);
+            color = compassColor(custom);
+            // A color code beats an uncolored duplicate. Prefer the held stack on ties.
+            priority = (color >= 0 ? 2 : 0) + (held ? 1 : 0);
         }
 
-        private static int colorFor(String custom, BlockPos pos) {
+        private static int compassColor(String custom) {
             if (WaystoneConfig.locatorBarCustomColors) {
                 Matcher rgb = RGB.matcher(custom);
                 if (rgb.find()) return Integer.parseInt(
@@ -337,6 +359,10 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
                         .charAt(1),
                     16)];
             }
+            return -1;
+        }
+
+        private static int defaultColor(BlockPos pos) {
             if (WaystoneConfig.locatorBarColor >= 0) return WaystoneConfig.locatorBarColor;
             long seed = pos.getX() * 3129871L ^ pos.getZ() * 116129781L ^ pos.getY();
             return Color.HSBtoRGB(new Random(seed).nextFloat(), 0.8f, 1f);

@@ -39,7 +39,7 @@ dependencies {
     runtimeOnlyNonPublishable("curse.maven:archaicfix-677782:6785842")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.12.21:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.59:dev")
-    runtimeOnlyNonPublishable(rfg.deobf("curse.maven:xaeros-minimap-263420:6012805"))
+    devOnlyNonPublishable(rfg.deobf("curse.maven:xaeros-minimap-263420:6012805"))
     runtimeOnlyNonPublishable(rfg.deobf("com.github.mist475:Sound-Physics:1.1.1")) {
         exclude group: "io.github.legacymoddingmc", module: "unimixins"
     }

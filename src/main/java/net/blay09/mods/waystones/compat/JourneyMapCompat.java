@@ -43,8 +43,35 @@ public class JourneyMapCompat {
         }
     }
 
+    static void readColors(WaypointColors colors, int dimension) {
+        if (!WaystoneConfig.journeyMapWaypoints || !Loader.isModLoaded("journeymap")) return;
+        try {
+            Integration.readColors(colors, dimension);
+        } catch (RuntimeException | LinkageError e) {
+            if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
+                Waystones.LOG.warn("Failed to read JourneyMap waypoint colors", e);
+            }
+        }
+    }
+
     // Keep JourneyMap types out of the class loaded by the packet handlers.
     private static class Integration {
+
+        static void readColors(WaypointColors colors, int dimension) {
+            if (!WaypointsData.isManagerEnabled()) return;
+            WaypointStore store = WaypointStore.instance();
+            if (store == null || !store.hasLoaded()) return;
+            for (Waypoint point : store.getAll()) {
+                if (point.getType() != Waypoint.Type.Normal || !point.getDimensions()
+                    .contains(dimension)) continue;
+                BlockPos pos = new BlockPos(
+                    point.getX(),
+                    point.getY() - WaystoneConfig.journeyMapWaypointYOffset,
+                    point.getZ());
+                // getColor changed return type between JourneyMap releases.
+                colors.accept(pos, point.getName(), point.getR() << 16 | point.getG() << 8 | point.getB());
+            }
+        }
 
         static void sync(String oldName, String name, int dimension, BlockPos pos) throws IOException {
             if (!WaypointsData.isManagerEnabled()) return;

@@ -1,243 +1,136 @@
 package net.blay09.mods.waystones.compat;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.util.BlockPos;
 
 import cpw.mods.fml.common.Loader;
+import xaero.common.XaeroMinimapSession;
+import xaero.common.minimap.waypoints.Waypoint;
+import xaero.common.minimap.waypoints.WaypointSet;
+import xaero.common.minimap.waypoints.WaypointWorld;
+import xaero.common.minimap.waypoints.WaypointsManager;
+import xaero.common.settings.ModSettings;
+import xaero.minimap.XaeroMinimap;
 
 public class XaeroMinimapCompat {
 
-    private static final int DEFAULT_WAYPOINT_COLOR = 11;
-
     public static void addOrUpdateWaypoint(String waystoneName, int dimensionId, BlockPos pos) {
-        if (!WaystoneConfig.xaeroMinimapWaypoints || !isXaeroMinimapLoaded()) {
-            return;
-        }
-
-        try {
-            Object waypointsManager = getWaypointsManager();
-            if (waypointsManager == null) {
-                return;
-            }
-
-            Object currentWorld = getCurrentWorld(waypointsManager);
-            if (currentWorld == null) {
-                return;
-            }
-
-            Object waypoint = findWaypointByName(currentWorld, waystoneName);
-            if (waypoint != null) {
-                updateWaypoint(waypoint, waystoneName, pos);
-            } else {
-                addWaypoint(currentWorld, createWaypoint(waystoneName, pos));
-            }
-
-            saveWaypoints(waypointsManager, currentWorld);
-        } catch (Exception e) {
-            if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
-                Waystones.LOG.warn("Failed to update Xaero's Minimap waypoint for {}", waystoneName, e);
-            }
-        }
+        sync(null, waystoneName, pos);
     }
 
     public static void renameWaypoint(String oldWaystoneName, String newWaystoneName, int dimensionId, BlockPos pos) {
-        if (!WaystoneConfig.xaeroMinimapWaypoints || !isXaeroMinimapLoaded()) {
-            return;
-        }
+        sync(oldWaystoneName, newWaystoneName, pos);
+    }
 
+    private static boolean enabled() {
+        return WaystoneConfig.xaeroMinimapWaypoints
+            && (Loader.isModLoaded("XaeroMinimap") || Loader.isModLoaded("xaerominimap"));
+    }
+
+    private static void sync(String oldName, String name, BlockPos pos) {
+        if (!enabled()) return;
         try {
-            Object waypointsManager = getWaypointsManager();
-            if (waypointsManager == null) {
-                return;
-            }
-
-            Object currentWorld = getCurrentWorld(waypointsManager);
-            if (currentWorld == null) {
-                return;
-            }
-
-            Object waypoint = findWaypointByName(currentWorld, oldWaystoneName);
-            if (waypoint == null) {
-                return;
-            }
-
-            updateWaypoint(waypoint, newWaystoneName, pos);
-            saveWaypoints(waypointsManager, currentWorld);
-        } catch (Exception e) {
+            Integration.sync(oldName, name, pos);
+        } catch (IOException | RuntimeException | LinkageError e) {
             if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
-                Waystones.LOG.warn(
-                    "Failed to rename Xaero's Minimap waypoint from {} to {}",
-                    oldWaystoneName,
-                    newWaystoneName,
-                    e);
+                Waystones.LOG.warn("Failed to update Xaero's Minimap waypoint for {}", name, e);
             }
         }
     }
 
-    private static boolean isXaeroMinimapLoaded() {
-        return Loader.isModLoaded("XaeroMinimap") || Loader.isModLoaded("xaerominimap");
-    }
-
-    private static Object getWaypointsManager() throws Exception {
-        Class<?> sessionClass = Class.forName("xaero.common.XaeroMinimapSession");
-        Object session = sessionClass.getMethod("getCurrentSession")
-            .invoke(null);
-        if (session == null) {
-            return null;
-        }
-        return sessionClass.getMethod("getWaypointsManager")
-            .invoke(session);
-    }
-
-    private static Object getCurrentWorld(Object waypointsManager) throws Exception {
-        return waypointsManager.getClass()
-            .getMethod("getCurrentWorld")
-            .invoke(waypointsManager);
-    }
-
-    private static Object getCurrentSet(Object currentWorld) throws Exception {
-        Object currentSet = currentWorld.getClass()
-            .getMethod("getCurrentSet")
-            .invoke(currentWorld);
-        if (currentSet != null) {
-            return currentSet;
-        }
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> sets = (Map<String, Object>) currentWorld.getClass()
-            .getMethod("getSets")
-            .invoke(currentWorld);
-        if (sets == null || sets.isEmpty()) {
-            return null;
-        }
-        return sets.values()
-            .iterator()
-            .next();
-    }
-
-    private static Object findWaypointByName(Object currentWorld, String waystoneName) throws Exception {
-        @SuppressWarnings("unchecked")
-        Map<String, Object> sets = (Map<String, Object>) currentWorld.getClass()
-            .getMethod("getSets")
-            .invoke(currentWorld);
-        if (sets == null) {
-            return null;
-        }
-
-        for (Object set : sets.values()) {
-            @SuppressWarnings("unchecked")
-            List<Object> waypoints = (List<Object>) set.getClass()
-                .getMethod("getList")
-                .invoke(set);
-            if (waypoints == null) {
-                continue;
+    static void readColors(WaypointColors colors) {
+        if (!enabled()) return;
+        try {
+            Integration.readColors(colors);
+        } catch (RuntimeException | LinkageError e) {
+            if (WaystoneConfig.debugMode || Waystones.DEBUG_MODE) {
+                Waystones.LOG.warn("Failed to read Xaero's Minimap waypoint colors", e);
             }
+        }
+    }
 
-            for (Object waypoint : waypoints) {
-                Method getNameMethod = waypoint.getClass()
-                    .getMethod("getName");
-                if (waystoneName.equals(getNameMethod.invoke(waypoint))) {
-                    return waypoint;
+    // Keep the optional API behind the loader check, including during HUD refreshes.
+    private static class Integration {
+
+        private static WaypointsManager manager() {
+            XaeroMinimapSession session = XaeroMinimapSession.getCurrentSession();
+            return session == null ? null : session.getWaypointsManager();
+        }
+
+        static void readColors(WaypointColors colors) {
+            WaypointsManager manager = manager();
+            if (manager == null) return;
+            WaypointWorld world = manager.getCurrentWorld();
+            if (world == null) return;
+            WaypointSet current = world.getCurrentSet();
+            if (current != null) readSet(colors, current);
+            for (WaypointSet set : world.getSets()
+                .values()) {
+                if (set != current) readSet(colors, set);
+            }
+        }
+
+        private static void readSet(WaypointColors colors, WaypointSet set) {
+            for (Waypoint point : set.getList()) {
+                int index = point.getActualColor();
+                if (index < 0 || index >= ModSettings.COLORS.length) continue;
+                BlockPos pos = new BlockPos(
+                    point.getX(),
+                    point.getY() - WaystoneConfig.xaeroMinimapWaypointYOffset,
+                    point.getZ());
+                colors.accept(pos, point.getName(), ModSettings.COLORS[index]);
+            }
+        }
+
+        static void sync(String oldName, String name, BlockPos pos) throws IOException {
+            WaypointsManager manager = manager();
+            if (manager == null || XaeroMinimap.instance == null) return;
+            WaypointWorld world = manager.getCurrentWorld();
+            if (world == null) return;
+            ModSettings settings = XaeroMinimap.instance.getSettings();
+            Waypoint point = find(world, oldName == null ? name : oldName);
+            if (point == null) {
+                if (oldName != null || world.getSets()
+                    .isEmpty()) return;
+                WaypointSet set = world.getCurrentSet();
+                if (set == null) set = world.getSets()
+                    .values()
+                    .iterator()
+                    .next();
+                List<Waypoint> points = set.getList();
+                point = new Waypoint(
+                    pos.getX(),
+                    getWaypointY(pos),
+                    pos.getZ(),
+                    name,
+                    getWaypointSymbol(name),
+                    resolveWaypointColor(name));
+                points.add(settings.waypointsBottom ? points.size() : 0, point);
+            } else {
+                point.setX(pos.getX());
+                point.setY(getWaypointY(pos));
+                point.setZ(pos.getZ());
+                point.setName(name);
+                point.setSymbol(getWaypointSymbol(name));
+                point.setDisabled(false);
+            }
+            manager.updateWaypoints();
+            settings.saveWaypoints(world);
+        }
+
+        private static Waypoint find(WaypointWorld world, String name) {
+            for (WaypointSet set : world.getSets()
+                .values()) {
+                for (Waypoint point : set.getList()) {
+                    if (name.equals(point.getName())) return point;
                 }
             }
+            return null;
         }
-
-        return null;
-    }
-
-    private static Object createWaypoint(String waystoneName, BlockPos pos) throws Exception {
-        Class<?> waypointClass = Class.forName("xaero.common.minimap.waypoints.Waypoint");
-        Constructor<?> constructor = waypointClass
-            .getConstructor(Integer.TYPE, Integer.TYPE, Integer.TYPE, String.class, String.class, Integer.TYPE);
-        return constructor.newInstance(
-            pos.getX(),
-            getWaypointY(pos),
-            pos.getZ(),
-            waystoneName,
-            getWaypointSymbol(waystoneName),
-            resolveWaypointColor(waystoneName));
-    }
-
-    private static void updateWaypoint(Object waypoint, String waystoneName, BlockPos pos) throws Exception {
-        Class<?> waypointClass = waypoint.getClass();
-        waypointClass.getMethod("setX", Integer.TYPE)
-            .invoke(waypoint, pos.getX());
-        waypointClass.getMethod("setY", Integer.TYPE)
-            .invoke(waypoint, getWaypointY(pos));
-        waypointClass.getMethod("setZ", Integer.TYPE)
-            .invoke(waypoint, pos.getZ());
-        waypointClass.getMethod("setName", String.class)
-            .invoke(waypoint, waystoneName);
-        waypointClass.getMethod("setSymbol", String.class)
-            .invoke(waypoint, getWaypointSymbol(waystoneName));
-        waypointClass.getMethod("setDisabled", Boolean.TYPE)
-            .invoke(waypoint, false);
-    }
-
-    private static void addWaypoint(Object currentWorld, Object waypoint) throws Exception {
-        Object currentSet = getCurrentSet(currentWorld);
-        if (currentSet == null) {
-            return;
-        }
-
-        @SuppressWarnings("unchecked")
-        List<Object> waypoints = (List<Object>) currentSet.getClass()
-            .getMethod("getList")
-            .invoke(currentSet);
-        if (waypoints == null) {
-            return;
-        }
-
-        if (addWaypointsAtBottom()) {
-            waypoints.add(waypoint);
-        } else {
-            waypoints.add(0, waypoint);
-        }
-    }
-
-    private static void saveWaypoints(Object waypointsManager, Object currentWorld) throws Exception {
-        waypointsManager.getClass()
-            .getMethod("updateWaypoints")
-            .invoke(waypointsManager);
-
-        Object xaeroMinimap = getXaeroMinimapInstance();
-        if (xaeroMinimap == null) {
-            return;
-        }
-
-        Object settings = xaeroMinimap.getClass()
-            .getMethod("getSettings")
-            .invoke(xaeroMinimap);
-        settings.getClass()
-            .getMethod("saveWaypoints", currentWorld.getClass())
-            .invoke(settings, currentWorld);
-    }
-
-    private static Object getXaeroMinimapInstance() throws Exception {
-        Class<?> xaeroMinimapClass = Class.forName("xaero.minimap.XaeroMinimap");
-        Field instanceField = xaeroMinimapClass.getField("instance");
-        return instanceField.get(null);
-    }
-
-    private static boolean addWaypointsAtBottom() throws Exception {
-        Object xaeroMinimap = getXaeroMinimapInstance();
-        if (xaeroMinimap == null) {
-            return true;
-        }
-
-        Object settings = xaeroMinimap.getClass()
-            .getMethod("getSettings")
-            .invoke(xaeroMinimap);
-        Field waypointsBottomField = settings.getClass()
-            .getField("waypointsBottom");
-        return waypointsBottomField.getBoolean(settings);
     }
 
     private static int resolveWaypointColor(String waystoneName) {
