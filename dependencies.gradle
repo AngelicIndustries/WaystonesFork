@@ -37,7 +37,7 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.42-GTNH:dev")
     runtimeOnlyNonPublishable("industries.angelic.angellib:AngelLib:1.0.4")
     runtimeOnlyNonPublishable("curse.maven:archaicfix-677782:6785842")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.12.27:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:GTNHLib:0.12.28:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.62:dev")
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:xaeros-minimap-263420:6012805"))
     runtimeOnlyNonPublishable(rfg.deobf("com.github.mist475:Sound-Physics:1.1.1")) {
