@@ -1,0 +1,8 @@
+{
+  "compass.bind": {
+    "category": "player",
+    "sounds": [
+      { "name": "minecraft:random/orb", "volume": 0.5, "pitch": 1.2 }
+    ]
+  }
+}

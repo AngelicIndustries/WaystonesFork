@@ -16,6 +16,7 @@ public enum Mixins implements IMixins {
             "minecraft.MixinStructureNetherBridgePiecesPiece",
             "minecraft.MixinWorldGenSpikes")
         .addClientMixins(
+            "minecraft.MixinCompassIcon",
             "minecraft.AccessorGuiContainer",
             "minecraft.AccessorGuiScreen",
             "minecraft.AccessorResourcePackRepository",

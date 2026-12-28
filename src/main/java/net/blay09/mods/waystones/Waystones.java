@@ -4,6 +4,7 @@ import net.blay09.mods.waystones.block.BlockWaystone;
 import net.blay09.mods.waystones.block.ItemBlockWaystone;
 import net.blay09.mods.waystones.block.TileWaystone;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
+import net.blay09.mods.waystones.compat.EtFuturumCompassSound;
 import net.blay09.mods.waystones.compat.SupernovaWaystoneBlock;
 import net.blay09.mods.waystones.item.ItemReturnScroll;
 import net.blay09.mods.waystones.item.ItemWarpStone;
@@ -24,6 +25,7 @@ import org.apache.logging.log4j.Logger;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
+import cpw.mods.fml.common.event.FMLConstructionEvent;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLInterModComms;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -35,7 +37,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 @Mod(
     modid = Waystones.MODID,
     name = "Waystones-X",
-    dependencies = "required-after:unimixins@[0.3.1,)",
+    dependencies = "required-after:unimixins@[0.3.1,);after:etfuturum",
     guiFactory = "net.blay09.mods.waystones.client.gui.GuiFactory",
     customProperties = { @Mod.CustomProperty(k = "license", v = "LGPLv3"),
         @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/AngelicIndustries/WaystonesFork/issues"),
@@ -80,6 +82,15 @@ public class Waystones {
     public static boolean hasSupernova = Loader.isModLoaded("supernova");
 
     public static boolean DEBUG_MODE;
+
+    @Mod.EventHandler
+    public void construct(FMLConstructionEvent event) {
+        // AssetDirector collects sound requests before pre-init.
+        if (event.getSide()
+            .isClient() && Loader.isModLoaded("etfuturum")) {
+            EtFuturumCompassSound.register();
+        }
+    }
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {

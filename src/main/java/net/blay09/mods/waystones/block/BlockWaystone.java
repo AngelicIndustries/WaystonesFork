@@ -4,10 +4,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
+import net.blay09.mods.waystones.CompassTargets;
 import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.WaystoneManager;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.client.gui.GuiWarpStone;
+import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.util.NameGenerator;
 import net.blay09.mods.waystones.util.WaystoneEntry;
 import net.minecraft.block.Block;
@@ -211,6 +213,8 @@ public class BlockWaystone extends BlockContainer {
     public void breakBlock(World world, int x, int y, int z, Block block, int metadata) {
         TileWaystone tileWaystone = getTileWaystone(world, x, y, z);
         if (tileWaystone != null) {
+            if (!world.isRemote) CompassTargets.get(world)
+                .remove(tileWaystone);
             WaystoneManager.removeServerWaystone(new WaystoneEntry(tileWaystone));
         }
         super.breakBlock(world, x, y, z, block, metadata);
@@ -281,6 +285,9 @@ public class BlockWaystone extends BlockContainer {
         }
         boolean unnamed = tileWaystone.getWaystoneName()
             .isEmpty();
+        if (!unnamed && WaystoneCompass.tryBind(player, tileWaystone)) {
+            return true;
+        }
         if (world.isRemote && unnamed) {
             if (!isNamedOnActivation(tileWaystone)) {
                 Waystones.proxy.openWaystoneNameEdit(tileWaystone);
@@ -331,16 +338,8 @@ public class BlockWaystone extends BlockContainer {
     }
 
     public static TileWaystone getTileWaystone(World world, int x, int y, int z) {
-        TileWaystone tileWaystone = (TileWaystone) world.getTileEntity(x, y, z);
-        if (tileWaystone == null) {
-            TileEntity tileBelow = world.getTileEntity(x, y - 1, z);
-            if (tileBelow instanceof TileWaystone) {
-                return (TileWaystone) tileBelow;
-            } else {
-                return null;
-            }
-        }
-        return tileWaystone;
+        if (world.getTileEntity(x, y, z) instanceof TileWaystone tile) return tile;
+        return world.getTileEntity(x, y - 1, z) instanceof TileWaystone below ? below : null;
     }
 
     @Override

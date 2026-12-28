@@ -18,6 +18,7 @@ public class WaystoneConfig {
     public static int teleportButtonY;
     public static boolean disableParticles;
     public static boolean disableTeleportSound;
+    public static boolean useEtFuturumCompassSound;
 
     public boolean teleportButton;
     public int teleportButtonCooldown;
@@ -37,6 +38,7 @@ public class WaystoneConfig {
 
     public boolean creativeModeOnly;
     public boolean setSpawnPoint;
+    public boolean enableWaystoneCompasses;
 
     public boolean globalNoCooldown;
     public boolean globalInterDimension;
@@ -151,6 +153,11 @@ public class WaystoneConfig {
             Categories.client,
             false,
             "If true, waystone teleports will not play the teleport sound.");
+        useEtFuturumCompassSound = config.getBoolean(
+            "useEtFuturumCompassSound",
+            Categories.client,
+            true,
+            "Use the lodestone compass sound from Et Futurum Requiem when available. Otherwise play the XP orb sound.");
         menusPauseGame = config.getBoolean(
             "menusPauseGame",
             Categories.client,
@@ -172,6 +179,11 @@ public class WaystoneConfig {
             86400,
             "The cooldown between teleports from placed waystones in seconds. Independent of the Warp Stone item and inventory teleport button. Set to 0 to disable.");
 
+        enableWaystoneCompasses = config.getBoolean(
+            "enableWaystoneCompasses",
+            Categories.general,
+            true,
+            "Right-click a named waystone with a compass to track it. Disabling this preserves existing bindings.");
         setSpawnPoint = config.getBoolean(
             "setSpawnPoint",
             Categories.general,
@@ -462,6 +474,7 @@ public class WaystoneConfig {
         config.nameMiddles = readStrings(buf);
         config.nameEndings = readStrings(buf);
         config.nameBiomeWords = readStrings(buf);
+        config.enableWaystoneCompasses = buf.isReadable() && buf.readBoolean();
         return config;
     }
 
@@ -499,6 +512,7 @@ public class WaystoneConfig {
         writeStrings(buf, nameMiddles);
         writeStrings(buf, nameEndings);
         writeStrings(buf, nameBiomeWords);
+        buf.writeBoolean(enableWaystoneCompasses);
     }
 
     private static String[] readStrings(ByteBuf buf) {

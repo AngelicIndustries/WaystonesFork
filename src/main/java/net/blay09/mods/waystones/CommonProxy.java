@@ -4,6 +4,7 @@ import java.util.Random;
 
 import net.blay09.mods.waystones.block.TileWaystone;
 import net.blay09.mods.waystones.client.gui.GuiWarpStone;
+import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.network.NetworkHandler;
 import net.blay09.mods.waystones.network.message.MessageConfig;
 import net.blay09.mods.waystones.network.message.MessageDimensionNames;
@@ -33,6 +34,11 @@ public class CommonProxy {
             .bus()
             .register(this);
         MinecraftForge.EVENT_BUS.register(this);
+        WaystoneCompass compasses = new WaystoneCompass();
+        MinecraftForge.EVENT_BUS.register(compasses);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(compasses);
 
         MapGenStructureIO.func_143031_a(VillageWaystone.VillageWaystonePiece.class, VillageWaystone.PIECE_ID);
         MapGenStructureIO

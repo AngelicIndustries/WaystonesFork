@@ -1,5 +1,6 @@
 package net.blay09.mods.waystones.block;
 
+import net.blay09.mods.waystones.CompassTargets;
 import net.blay09.mods.waystones.Waystones;
 import net.minecraft.block.Block;
 import net.minecraft.nbt.NBTTagCompound;
@@ -97,6 +98,10 @@ public class TileWaystone extends TileEntity {
     }
 
     public void setWaystoneName(String waystoneName) {
+        if (!worldObj.isRemote && !this.waystoneName.isEmpty()) {
+            CompassTargets.get(worldObj)
+                .rename(this, waystoneName);
+        }
         this.waystoneName = waystoneName;
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
         markDirty();

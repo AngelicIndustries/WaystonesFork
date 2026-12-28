@@ -86,9 +86,10 @@ public class GuiFactory implements IModGuiFactory {
             super.actionPerformed(b);
             /* "Done" button */
             if (b.id == 2000) {
-                /* Syncing config */
-                Waystones.getConfig()
-                    .reloadLocal(Waystones.configuration);
+                // On a remote server, reload client preferences without overwriting the synced settings.
+                WaystoneConfig local = mc.theWorld != null && !mc.isIntegratedServerRunning() ? new WaystoneConfig()
+                    : Waystones.getConfig();
+                local.reloadLocal(Waystones.configuration);
                 Waystones.varInstanceCommon.rebuildCaches();
                 Waystones.varInstanceClient.rebuildOverlayClipBoundsCache();
                 Waystones.configuration.save();

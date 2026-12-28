@@ -47,6 +47,8 @@ Teleport back to activated waystones. For Survival, Adventure or Servers.
 * Sandstone, Mossy, (Mossy) Stonebrick, Netherbrick, Endstone Waystone variants.
 * Journeymap and Xaero's Minimap integration: adding waypoints upon interaction with Waystones
 * Antique Atlas integration: Waystone markers on atlases, village icons in the Waystone menu.
+* Compass tracking inspired by Minecraft's lodestone. Right-click a named waystone with a vanilla compass to track it. Use the compass on another waystone to change its target. The needle spins if the waystone breaks or is in another dimension. Set `enableWaystoneCompasses` to `false` to disable tracking and binding without losing existing bindings.
+  * With Et Futurum Requiem, binding uses the lodestone sound when available. Set `useEtFuturumCompassSound` to `false` in the client config to keep the XP orb sound.
 
 ### Teleport cooldowns:
 `waystoneCooldown` sets the cooldown for placed waystones in seconds (default `0`, disabled). The handheld Warp Stone and inventory button use separate cooldowns.

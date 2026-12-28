@@ -14,6 +14,7 @@ import net.blay09.mods.waystones.client.gui.GuiWarpStone;
 import net.blay09.mods.waystones.client.gui.GuiWaystoneName;
 import net.blay09.mods.waystones.client.render.RenderWaystone;
 import net.blay09.mods.waystones.client.render.WaystoneBlockRenderer;
+import net.blay09.mods.waystones.client.render.WaystoneCompassRenderer;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
 import net.blay09.mods.waystones.mixins.early.minecraft.AccessorGuiScreen;
 import net.blay09.mods.waystones.util.WaystoneEntry;
@@ -49,6 +50,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
         MinecraftForge.EVENT_BUS.register(this);
+        MinecraftForge.EVENT_BUS.register(new WaystoneCompassRenderer());
 
         ClientRegistry.bindTileEntitySpecialRenderer(TileWaystone.class, new RenderWaystone());
         RenderingRegistry.registerBlockHandler(WaystoneBlockRenderer.RENDER_ID, new WaystoneBlockRenderer());
