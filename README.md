@@ -45,7 +45,7 @@ Teleport back to activated waystones. For Survival, Adventure or Servers.
 * Pinned Waystones which appear at the top of the list.
 * Global Waystones are stored in the save NBT, no more conflicts.
 * Sandstone, Mossy, (Mossy) Stonebrick, Netherbrick, Endstone Waystone variants.
-* Journeymap and Xaero's Minimap integration: adding waypoints upon interaction with Waystones
+* Activating a waystone adds a waypoint to JourneyMap and Xaero's Minimap. Waystones-X keeps a local `waystones.properties` file alongside each map's data so it can update the same waypoint after a rename or a change to the Y offset.
 * Antique Atlas integration: Waystone markers on atlases, village icons in the Waystone menu.
 * Compass tracking inspired by Minecraft's lodestone. Right-click a named waystone with a vanilla compass to track it. Use the compass on another waystone to change its target. The needle spins if the waystone breaks or is in another dimension.
   * The locator bar shows waystones tracked by compasses in your inventory. Hold the player list key (Tab by default) to see the name of the marker closest to the center. Rename a compass to `Home #00FF8F` or `&aHome` to set its label and color.

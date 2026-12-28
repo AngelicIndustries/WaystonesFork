@@ -17,7 +17,7 @@ public final class WaypointColors {
 
     public Map<BlockPos, Integer> resolve(int dimension) {
         if (!pending.isEmpty()) JourneyMapCompat.readColors(this, dimension);
-        if (!pending.isEmpty()) XaeroMinimapCompat.readColors(this);
+        if (!pending.isEmpty()) XaeroMinimapCompat.readColors(this, dimension);
         return colors;
     }
 

@@ -2,13 +2,7 @@ package net.blay09.mods.waystones.compat;
 
 import java.awt.Color;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Collection;
-import java.util.Properties;
 
 import net.blay09.mods.waystones.WaystoneConfig;
 import net.blay09.mods.waystones.Waystones;
@@ -78,19 +72,12 @@ public class JourneyMapCompat {
             WaypointStore store = WaypointStore.instance();
             if (store == null || !store.hasLoaded()) return;
 
-            // Remember the exact ID across Y offset changes. A different waypoint above
-            // or below this block may have the same name, even in the same dimension.
-            Path index = FileHandler.getWaypointDir()
-                .toPath()
-                .resolveSibling("waystones.properties");
-            Properties links = new Properties();
-            if (Files.exists(index)) {
-                try (InputStream input = Files.newInputStream(index)) {
-                    links.load(input);
-                }
-            }
-            String key = dimension + "," + pos.getX() + "," + pos.getY() + "," + pos.getZ();
-            String linkedId = links.getProperty(key);
+            WaypointLinks links = new WaypointLinks(
+                FileHandler.getWaypointDir()
+                    .toPath()
+                    .getParent());
+            String key = WaypointLinks.key(dimension, pos);
+            String linkedId = links.get(key);
             Collection<Waypoint> all = store.getAll();
             Waypoint original = find(all, oldName == null ? name : oldName, dimension, pos, linkedId);
             Waypoint edited;
@@ -123,11 +110,7 @@ public class JourneyMapCompat {
                 replace(store, original, edited);
                 if (edited.isDirty()) return;
             }
-            if (!edited.getId()
-                .equals(linkedId)) {
-                links.setProperty(key, edited.getId());
-                writeLinks(index, links);
-            }
+            links.put(key, edited.getId());
         }
 
         private static Waypoint find(Collection<Waypoint> all, String name, int dimension, BlockPos pos,
@@ -153,18 +136,6 @@ public class JourneyMapCompat {
                 exact = point; // Waypoints created before the index must match all coordinates.
             }
             return exact;
-        }
-
-        private static void writeLinks(Path index, Properties links) throws IOException {
-            Path temp = Files.createTempFile(index.getParent(), "waystones-", ".tmp");
-            try {
-                try (OutputStream output = Files.newOutputStream(temp)) {
-                    links.store(output, "Waystone dimension,x,y,z to JourneyMap waypoint ID");
-                }
-                Files.move(temp, index, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(temp);
-            }
         }
 
         private static void replace(WaypointStore store, Waypoint original, Waypoint edited) {
