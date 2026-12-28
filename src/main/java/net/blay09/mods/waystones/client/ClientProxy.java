@@ -19,6 +19,7 @@ import net.blay09.mods.waystones.client.render.WaystoneCompassRenderer;
 import net.blay09.mods.waystones.client.render.WaystoneLocatorBar;
 import net.blay09.mods.waystones.compat.AntiqueAtlasMarkers;
 import net.blay09.mods.waystones.mixins.early.minecraft.AccessorGuiScreen;
+import net.blay09.mods.waystones.network.message.MessageStoredCompasses;
 import net.blay09.mods.waystones.util.WaystoneEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
@@ -50,6 +51,11 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 public class ClientProxy extends CommonProxy {
 
     private GuiButtonWarp buttonWarp;
+
+    @Override
+    public void setStoredCompasses(MessageStoredCompasses message) {
+        WaystoneLocatorBar.setStoredCompasses(message);
+    }
 
     @Override
     public void preInit(FMLPreInitializationEvent event) {
@@ -247,6 +253,7 @@ public class ClientProxy extends CommonProxy {
         WaystoneConfig local = mc.theWorld != null && !mc.isIntegratedServerRunning() ? new WaystoneConfig()
             : Waystones.getConfig();
         local.reloadLocal(Waystones.configuration);
+        WaystoneLocatorBar.invalidate();
         Waystones.varInstanceCommon.rebuildCaches();
         Waystones.varInstanceClient.rebuildOverlayClipBoundsCache();
     }

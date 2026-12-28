@@ -124,10 +124,11 @@ public class XaeroMinimapCompat {
                     .toPath());
             String key = world.getId() + "," + WaypointLinks.key(dimension, pos);
             String linked = links.get(key);
-            String expectedName = oldName == null ? name : oldName;
+            String expectedName = links.get(key + ".name");
+            if (expectedName == null) expectedName = oldName == null ? name : oldName;
 
-            // Xaero has no persistent waypoint ID. The link records the last Y and
-            // waypoint set. Legacy waypoints must match all three coordinates.
+            // Xaero has no persistent waypoint ID. Match the last synchronized
+            // name, Y and set, even if the player missed one or more renames.
             Waypoint point = null;
             WaypointSet set = null;
             for (WaypointSet candidate : world.getSets()
@@ -157,17 +158,17 @@ public class XaeroMinimapCompat {
                     getWaypointSymbol(name),
                     resolveWaypointColor(name));
                 points.add(settings.waypointsBottom ? points.size() : 0, point);
-            } else if (oldName != null || point.getY() != getWaypointY(pos)) {
+            } else if (!name.equals(point.getName()) || point.getY() != getWaypointY(pos)) {
                 if (getWaypointSymbol(expectedName).equals(point.getSymbol())) point.setSymbol(getWaypointSymbol(name));
                 point.setName(name);
                 point.setY(getWaypointY(pos));
             } else {
-                links.put(key, link(set, point));
+                links.put(key, link(set, point), name);
                 return;
             }
             manager.updateWaypoints();
             settings.saveWaypoints(world);
-            links.put(key, link(set, point));
+            links.put(key, link(set, point), name);
         }
 
         private static String link(WaypointSet set, Waypoint point) {

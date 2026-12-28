@@ -8,6 +8,7 @@ import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.network.NetworkHandler;
 import net.blay09.mods.waystones.network.message.MessageConfig;
 import net.blay09.mods.waystones.network.message.MessageDimensionNames;
+import net.blay09.mods.waystones.network.message.MessageStoredCompasses;
 import net.blay09.mods.waystones.util.WaystoneEntry;
 import net.blay09.mods.waystones.worldgen.FortressWaystone;
 import net.blay09.mods.waystones.worldgen.VillageWaystone;
@@ -28,6 +29,8 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.registry.VillagerRegistry;
 
 public class CommonProxy {
+
+    public void setStoredCompasses(MessageStoredCompasses message) {}
 
     public void preInit(FMLPreInitializationEvent event) {
         FMLCommonHandler.instance()

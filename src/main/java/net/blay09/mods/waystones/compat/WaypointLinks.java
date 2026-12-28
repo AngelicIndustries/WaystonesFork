@@ -10,7 +10,7 @@ import java.util.Properties;
 
 import net.blay09.mods.waystones.util.BlockPos;
 
-// Remember the original waypoint when the configured Y offset changes.
+// Remember the original waypoint across offline renames and Y offset changes.
 // Only activation and rename events touch the index, never the HUD.
 final class WaypointLinks {
 
@@ -35,7 +35,13 @@ final class WaypointLinks {
     }
 
     void put(String key, String value) throws IOException {
-        if (value.equals(links.setProperty(key, value))) return;
+        put(key, value, null);
+    }
+
+    void put(String key, String value, String name) throws IOException {
+        boolean changed = !value.equals(links.setProperty(key, value));
+        if (name != null && !name.equals(links.setProperty(key + ".name", name))) changed = true;
+        if (!changed) return;
         Path temp = Files.createTempFile(index.getParent(), "waystones-", ".tmp");
         try {
             try (OutputStream output = Files.newOutputStream(temp)) {

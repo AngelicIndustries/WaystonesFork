@@ -117,14 +117,15 @@ public class JourneyMapCompat {
             String linkedId) {
             Waypoint exact = null;
             for (Waypoint point : all) {
-                if (!name.equals(point.getName()) || point.getType() != Waypoint.Type.Normal
-                    || point.isReadOnly()
+                if (point.getType() != Waypoint.Type.Normal || point.isReadOnly()
                     || !point.getDimensions()
                         .contains(dimension))
                     continue;
                 boolean linked = point.getId()
                     .equals(linkedId);
-                if (!linked && point.getY() != getWaypointY(pos)) continue;
+                // A returning player may have missed the rename. The saved ID
+                // already identifies the old name and location.
+                if (!linked && (!name.equals(point.getName()) || point.getY() != getWaypointY(pos))) continue;
 
                 // getX/getZ use the viewing player's dimension. Generate the expected ID
                 // in the actual target dimension, including Nether scaling for remote renames.

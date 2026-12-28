@@ -1,5 +1,6 @@
 package net.blay09.mods.waystones;
 
+import net.blay09.mods.waystones.compat.LocatorInventory;
 import net.blay09.mods.waystones.util.NameGenerator;
 import net.minecraftforge.common.config.Configuration;
 
@@ -19,11 +20,16 @@ public class WaystoneConfig {
     public static boolean disableParticles;
     public static boolean disableTeleportSound;
     public static boolean enableWaystoneLocatorBar;
-    public static int locatorBarFadeTicks;
+    public static int locatorBarFadeInTicks;
+    public static int locatorBarFadeOutTicks;
+    public static int horseJumpBarFadeInTicks;
+    public static int horseJumpBarFadeOutTicks;
     public static LocatorBarDisplay locatorBarDisplay;
     public static boolean locatorBarShowNames;
     public static boolean locatorBarCustomColors;
     public static int locatorBarColor;
+    public static int locatorInventories;
+    public static boolean locatorBarShowInSpectator;
 
     public boolean teleportButton;
     public int teleportButtonCooldown;
@@ -459,13 +465,37 @@ public class WaystoneConfig {
             category,
             true,
             "Client setting. Show waystones tracked by compasses in your inventory in place of the XP bar.");
-        locatorBarFadeTicks = config.getInt(
-            "locatorBarFadeTicks",
+        String oldFade = "locatorBarFadeTicks";
+        if (config.hasKey(category, oldFade)) config.getCategory(category)
+            .remove(oldFade);
+        locatorBarFadeInTicks = config.getInt(
+            "locatorBarFadeInTicks",
             category,
-            5,
+            0,
             0,
             20,
-            "Client setting. Fade between the XP and locator bars over this many ticks (20 per second). Set to 0 for an instant switch.");
+            "Client setting. Ticks for the locator bar to replace XP. Set to 0 for an instant switch.");
+        locatorBarFadeOutTicks = config.getInt(
+            "locatorBarFadeOutTicks",
+            category,
+            3,
+            0,
+            20,
+            "Client setting. Ticks for the locator bar to fade away when XP takes priority.");
+        horseJumpBarFadeInTicks = config.getInt(
+            "horseJumpBarFadeInTicks",
+            category,
+            0,
+            0,
+            20,
+            "Client setting. Ticks for the horse jump meter to appear when charging.");
+        horseJumpBarFadeOutTicks = config.getInt(
+            "horseJumpBarFadeOutTicks",
+            category,
+            3,
+            0,
+            20,
+            "Client setting. Ticks for the horse jump meter to fade away after the cooldown.");
         String mode = config.getString(
             "locatorBarDisplay",
             category,
@@ -477,6 +507,12 @@ public class WaystoneConfig {
             if (value.name()
                 .equalsIgnoreCase(mode)) locatorBarDisplay = value;
         }
+        locatorInventories = LocatorInventory.load(config, category + ".inventories");
+        locatorBarShowInSpectator = config.getBoolean(
+            "locatorBarShowInSpectator",
+            category,
+            true,
+            "Client setting. Show the locator bar in Et Futurum Requiem spectator mode.");
         locatorBarShowNames = config.getBoolean(
             "locatorBarShowNames",
             category,

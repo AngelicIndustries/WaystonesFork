@@ -15,6 +15,13 @@ import net.minecraftforge.common.util.Constants;
 // Only waystones with bound compasses. A lookup must never load the target chunk.
 public class CompassTargets extends WorldSavedData {
 
+    // Stored compasses are validated again when a target changes, without opening their containers.
+    private static int revision;
+
+    public static int revision() {
+        return revision;
+    }
+
     private static final String DATA_NAME = "waystones_compasses";
 
     // WaystoneEntry compares dimension and position, independent of the name.
@@ -53,12 +60,16 @@ public class CompassTargets extends WorldSavedData {
         NBTTagCompound target = targets.get(new WaystoneEntry(tile));
         if (target != null) {
             target.setString("Name", name);
+            revision++;
             markDirty();
         }
     }
 
     public void remove(TileWaystone tile) {
-        if (targets.remove(new WaystoneEntry(tile)) != null) markDirty();
+        if (targets.remove(new WaystoneEntry(tile)) != null) {
+            revision++;
+            markDirty();
+        }
     }
 
     public boolean refresh(NBTTagCompound binding) {

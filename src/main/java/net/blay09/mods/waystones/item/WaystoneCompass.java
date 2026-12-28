@@ -12,6 +12,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
@@ -87,10 +88,9 @@ public class WaystoneCompass {
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (!event.side.isServer() || event.phase != TickEvent.Phase.END
-            || event.player.ticksExisted % 20 != 0
-            || !Waystones.getConfig().enableWaystoneCompasses) return;
-        EntityPlayer player = event.player;
+        if (!event.side.isServer() || event.phase != TickEvent.Phase.END) return;
+        if (!(event.player instanceof EntityPlayerMP player) || player.playerNetServerHandler == null
+            || !StoredCompasses.refreshIfChanged(player)) return;
         for (ItemStack stack : player.inventory.mainInventory) {
             if (refresh(player.worldObj, stack)) player.inventory.markDirty();
         }

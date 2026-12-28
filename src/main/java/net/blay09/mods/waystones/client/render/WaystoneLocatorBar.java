@@ -8,7 +8,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,6 +19,7 @@ import net.blay09.mods.waystones.client.LodestoneAssets;
 import net.blay09.mods.waystones.compat.WaypointColors;
 import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.mixins.early.minecraft.AccessorActiveRenderInfo;
+import net.blay09.mods.waystones.network.message.MessageStoredCompasses;
 import net.blay09.mods.waystones.util.BlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -39,9 +40,12 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
+import ganymedes01.etfuturum.spectator.SpectatorMode;
 
 // Locator Lodestones for waystone-bound vanilla compasses. No target chunks are needed.
 public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadListener {
@@ -60,6 +64,9 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
     private static final Comparator<Marker> FAR_FIRST = Comparator.comparingDouble((Marker m) -> m.distanceSq)
         .reversed();
 
+    private static final AtomicBoolean DIRTY = new AtomicBoolean(true);
+    private static volatile MessageStoredCompasses stored;
+
     private final List<Marker> markers = new ArrayList<>();
     private boolean ready;
     private EntityPlayer player;
@@ -67,9 +74,28 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
     private int level;
     private float progress;
     private int xpTicks;
-    private int refreshTicks;
     private double lastFrame;
-    private float opacity;
+    private float locatorOpacity;
+    private float jumpOpacity;
+    private float jumpPower;
+    private boolean wasUsingXpScreen;
+    private ItemStack held;
+    private boolean spectator;
+    private final boolean hasEtFuturum = Loader.isModLoaded("etfuturum");
+
+    public static void invalidate() {
+        DIRTY.set(true);
+    }
+
+    public static void setStoredCompasses(MessageStoredCompasses message) {
+        stored = message;
+        invalidate();
+    }
+
+    @SubscribeEvent
+    public void disconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        setStoredCompasses(null);
+    }
 
     @Override
     public void onResourceManagerReload(IResourceManager resources) {
@@ -94,27 +120,35 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
             || !WaystoneConfig.enableWaystoneLocatorBar
             || !Waystones.getConfig().enableWaystoneCompasses) {
             player = null;
+            held = null;
             markers.clear();
             return;
         }
         if (mc.isGamePaused()) return;
+        boolean usingXpScreen = isXpScreen(mc);
         if (player != current || dimension != current.dimension) {
             player = current;
             dimension = player.dimension;
             xpTicks = 0;
-            refreshTicks = 0;
+            invalidate();
             lastFrame = player.ticksExisted;
-            opacity = 0;
+            locatorOpacity = 0;
+            jumpOpacity = 0;
+        } else if (usingXpScreen || wasUsingXpScreen) {
+            // Spending levels in a GUI must not keep the XP bar up after closing it.
+            xpTicks = 0;
         } else if (level != player.experienceLevel || progress != player.experience) {
             xpTicks = XP_TICKS;
         } else if (xpTicks > 0) {
             xpTicks--;
         }
+        wasUsingXpScreen = usingXpScreen;
         level = player.experienceLevel;
         progress = player.experience;
 
-        if (--refreshTicks <= 0) {
-            refreshTicks = 5;
+        spectator = !WaystoneConfig.locatorBarShowInSpectator && hasEtFuturum && SpectatorMode.isSpectator(player);
+        if (DIRTY.getAndSet(false) || held != player.getHeldItem()) {
+            held = player.getHeldItem();
             refreshMarkers();
         }
         EntityLivingBase camera = mc.renderViewEntity;
@@ -131,15 +165,23 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
 
     private void refreshMarkers() {
         Map<BlockPos, Marker> targets = new LinkedHashMap<>();
-        ItemStack held = player.getHeldItem();
         // Backhand's offhand is also a slot in mainInventory.
         for (ItemStack stack : player.inventory.mainInventory) {
             NBTTagCompound target = WaystoneCompass.binding(stack);
             if (target == null || target.getBoolean("Broken") || target.getInteger("Dimension") != dimension) continue;
-            BlockPos pos = BlockPos.fromLong(target.getLong("Position"));
-            Marker marker = new Marker(pos, stack, target.getString("Name"), stack == held);
-            Marker previous = targets.get(pos);
-            if (previous == null || marker.priority > previous.priority) targets.put(pos, marker);
+            add(
+                targets,
+                target.getLong("Position"),
+                target.getString("Name"),
+                stack.hasDisplayName() ? stack.getDisplayName() : "",
+                stack == held);
+        }
+        MessageStoredCompasses snapshot = stored;
+        if (snapshot != null && snapshot.dimension == dimension) {
+            for (MessageStoredCompasses.Target target : snapshot.targets) {
+                if ((target.inventories & ~WaystoneConfig.locatorInventories) == 0)
+                    add(targets, target.position, target.name, target.customName, false);
+            }
         }
         markers.clear();
         if (targets.isEmpty()) return;
@@ -152,16 +194,26 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
         for (Marker marker : targets.values()) {
             if (marker.color == -1) {
                 Integer waypoint = colors.get(marker.pos);
-                marker.color = waypoint != null ? waypoint : Marker.defaultColor(marker.pos);
+                marker.color = waypoint != null ? waypoint : Marker.defaultColor(marker.pos, dimension);
             }
             markers.add(marker);
         }
     }
 
+    private static void add(Map<BlockPos, Marker> targets, long position, String name, String custom, boolean held) {
+        BlockPos pos = BlockPos.fromLong(position);
+        Marker marker = new Marker(pos, custom, name, held);
+        Marker previous = targets.get(pos);
+        if (previous == null || marker.priority > previous.priority) targets.put(pos, marker);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onOverlay(RenderGameOverlayEvent.Pre event) {
         // Forge emits JUMPBAR instead of EXPERIENCE while riding a horse.
-        if (event.type != RenderGameOverlayEvent.ElementType.EXPERIENCE || !ready || player == null) return;
+        boolean riding = event.type == RenderGameOverlayEvent.ElementType.JUMPBAR;
+        if ((!riding && event.type != RenderGameOverlayEvent.ElementType.EXPERIENCE) || !ready
+            || player == null
+            || spectator) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer != player || player.dimension != dimension
             || mc.renderViewEntity == null
@@ -172,58 +224,103 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
         boolean tab = mc.gameSettings.keyBindPlayerList.getIsKeyPressed();
         LocatorBarDisplay mode = WaystoneConfig.locatorBarDisplay;
         boolean survival = mc.playerController.gameIsSurvivalOrAdventure();
-        boolean xp = survival
-            && (xpTicks > 0 || mc.currentScreen instanceof GuiRepair || mc.currentScreen instanceof GuiEnchantment);
+        boolean xp = survival && (xpTicks > 0 || isXpScreen(mc));
         boolean show = !markers.isEmpty() && switch (mode) {
             case DEFAULT -> !xp;
             case TAB_FORCES -> tab || !xp;
             case TAB_ONLY -> tab;
         };
         double now = player.ticksExisted + (double) event.partialTicks;
-        int ticks = WaystoneConfig.locatorBarFadeTicks;
-        float step = ticks == 0 ? 1 : (float) (Math.max(0, now - lastFrame) / ticks);
+        double elapsed = Math.max(0, now - lastFrame);
         lastFrame = now;
-        opacity = show ? Math.min(1, opacity + step) : Math.max(0, opacity - step);
-        if (opacity == 0) return;
+        if (riding && markers.isEmpty()) {
+            locatorOpacity = jumpOpacity = 0;
+            return;
+        }
+        locatorOpacity = fade(
+            locatorOpacity,
+            show,
+            elapsed,
+            WaystoneConfig.locatorBarFadeInTicks,
+            WaystoneConfig.locatorBarFadeOutTicks);
+
+        // 1.7.10 retains the charge through the cooldown. Keep the last fill while the meter fades.
+        float charge = riding ? mc.thePlayer.getHorseJumpPower() : 0;
+        if (charge > 0) jumpPower = charge;
+        boolean jump = charge > 0 && !(mode == LocatorBarDisplay.TAB_FORCES && tab);
+        jumpOpacity = riding
+            ? fade(
+                jumpOpacity,
+                jump,
+                elapsed,
+                WaystoneConfig.horseJumpBarFadeInTicks,
+                WaystoneConfig.horseJumpBarFadeOutTicks)
+            : 0;
+        // Leave the fully visible jump meter and unmounted XP bar to Forge.
+        if (jumpOpacity == 1 || (!riding && locatorOpacity == 0)) return;
 
         event.setCanceled(true);
         int width = event.resolution.getScaledWidth();
         int top = event.resolution.getScaledHeight() - 29;
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        if (survival && opacity < 1) drawExperience(mc, width / 2, top);
-        drawMarkers(mc, width, top, event.partialTicks, tab && WaystoneConfig.locatorBarShowNames);
-        if (survival && player.experienceLevel > 0)
-            drawLevel(mc.fontRenderer, width / 2, top - 6 - Math.round(5 * opacity), player.experienceLevel);
+        float base = 1 - jumpOpacity;
+        if (survival && locatorOpacity < 1)
+            drawMeter(mc, width / 2, top, 64, player.experience, base * (1 - locatorOpacity));
+        if (locatorOpacity > 0) drawMarkers(
+            mc,
+            width,
+            top,
+            event.partialTicks,
+            tab && WaystoneConfig.locatorBarShowNames,
+            base * locatorOpacity);
+        if (jumpOpacity > 0) drawMeter(mc, width / 2, top, 84, jumpPower, jumpOpacity);
+        if (survival && player.experienceLevel > 0 && base * 255 >= 4) drawLevel(
+            mc.fontRenderer,
+            width / 2,
+            top - 6 - Math.round(5 * locatorOpacity),
+            player.experienceLevel,
+            base);
         mc.getTextureManager()
             .bindTexture(icons);
         GL11.glColor4f(1, 1, 1, 1);
         GL11.glEnable(GL11.GL_BLEND);
     }
 
-    // Forge draws the XP bar normally outside the transition.
-    private void drawExperience(Minecraft mc, int center, int top) {
-        mc.getTextureManager()
-            .bindTexture(icons);
-        GL11.glColor4f(1, 1, 1, 1 - opacity);
-        int left = center - BAR_WIDTH / 2;
-        drawTexturedModalRect(left, top, 0, 64, BAR_WIDTH, 5);
-        int filled = (int) (player.experience * (BAR_WIDTH + 1));
-        if (filled > 0) drawTexturedModalRect(left, top, 0, 69, filled, 5);
+    private static boolean isXpScreen(Minecraft mc) {
+        return mc.currentScreen instanceof GuiRepair || mc.currentScreen instanceof GuiEnchantment;
     }
 
-    private static void drawLevel(FontRenderer font, int center, int y, int level) {
+    private static float fade(float opacity, boolean visible, double elapsed, int inTicks, int outTicks) {
+        int ticks = visible ? inTicks : outTicks;
+        if (ticks == 0) return visible ? 1 : 0;
+        float step = (float) (elapsed / ticks);
+        return visible ? Math.min(1, opacity + step) : Math.max(0, opacity - step);
+    }
+
+    private void drawMeter(Minecraft mc, int center, int top, int v, float progress, float alpha) {
+        mc.getTextureManager()
+            .bindTexture(icons);
+        GL11.glColor4f(1, 1, 1, alpha);
+        int left = center - BAR_WIDTH / 2;
+        drawTexturedModalRect(left, top, 0, v, BAR_WIDTH, 5);
+        int filled = (int) (progress * (BAR_WIDTH + 1));
+        if (filled > 0) drawTexturedModalRect(left, top, 0, v + 5, filled, 5);
+    }
+
+    private static void drawLevel(FontRenderer font, int center, int y, int level, float opacity) {
+        int alpha = (int) (255 * opacity) << 24;
         String text = Integer.toString(level);
         int x = center - font.getStringWidth(text) / 2;
-        font.drawString(text, x - 1, y, 0);
-        font.drawString(text, x + 1, y, 0);
-        font.drawString(text, x, y - 1, 0);
-        font.drawString(text, x, y + 1, 0);
-        font.drawString(text, x, y, 0x80FF20);
+        font.drawString(text, x - 1, y, alpha);
+        font.drawString(text, x + 1, y, alpha);
+        font.drawString(text, x, y - 1, alpha);
+        font.drawString(text, x, y + 1, alpha);
+        font.drawString(text, x, y, alpha | 0x80FF20);
     }
 
     // The vanilla nine-slice background has two 5px caps and a repeating 2px center.
-    private void drawBar(Minecraft mc, int center, int top) {
+    private void drawBar(Minecraft mc, int center, int top, float opacity) {
         mc.getTextureManager()
             .bindTexture(BAR);
         GL11.glColor4f(1, 1, 1, opacity);
@@ -245,7 +342,7 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
         tess.addVertexWithUV(x, y, 0, start, 0);
     }
 
-    private void drawMarkers(Minecraft mc, int width, int top, float partial, boolean names) {
+    private void drawMarkers(Minecraft mc, int width, int top, float partial, boolean names, float opacity) {
         EntityLivingBase camera = mc.renderViewEntity;
         double x = camera.prevPosX + (camera.posX - camera.prevPosX) * partial;
         double y = camera.prevPosY + (camera.posY - camera.prevPosY) * partial - camera.yOffset + 1.62;
@@ -263,7 +360,7 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
             z += ActiveRenderInfo.objectZ;
         }
 
-        drawBar(mc, width / 2, top);
+        drawBar(mc, width / 2, top, opacity);
         double sinPitch = Math.sin(Math.toRadians(pitch));
         double cosPitch = Math.cos(Math.toRadians(pitch));
         double projection = AccessorActiveRenderInfo.waystones$getProjection()
@@ -292,8 +389,8 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
             double forward = Math.sqrt(dx * dx + dz * dz) * Math.cos(Math.toRadians(relative));
             double depth = forward * cosPitch - dy * sinPitch;
             double height = (dy * cosPitch + forward * sinPitch) * projection;
-            if (Math.abs(height) > Math.abs(depth)) drawArrow(mc, center, top, height > 0);
-            else if (depth < 0 && height != 0) drawArrow(mc, center, top, height < 0);
+            if (Math.abs(height) > Math.abs(depth)) drawArrow(mc, center, top, height > 0, opacity);
+            else if (depth < 0 && height != 0) drawArrow(mc, center, top, height < 0, opacity);
         }
         GL11.glColor4f(1, 1, 1, 1);
         // FontRenderer treats alpha values below 4 as fully opaque.
@@ -309,7 +406,7 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
         }
     }
 
-    private void drawArrow(Minecraft mc, int center, int top, boolean above) {
+    private void drawArrow(Minecraft mc, int center, int top, boolean above, float opacity) {
         mc.getTextureManager()
             .bindTexture(above ? UP : DOWN);
         GL11.glColor4f(1, 1, 1, opacity);
@@ -333,10 +430,9 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
         private int color;
         private double distanceSq;
 
-        Marker(BlockPos pos, ItemStack stack, String waystoneName, boolean held) {
+        Marker(BlockPos pos, String custom, String waystoneName, boolean held) {
             this.waystoneName = waystoneName;
             this.pos = pos;
-            String custom = stack.hasDisplayName() ? stack.getDisplayName() : "";
             String label = CODE.matcher(custom)
                 .replaceAll("")
                 .trim();
@@ -362,10 +458,26 @@ public class WaystoneLocatorBar extends Gui implements IResourceManagerReloadLis
             return -1;
         }
 
-        private static int defaultColor(BlockPos pos) {
+        private static int defaultColor(BlockPos pos, int dimension) {
             if (WaystoneConfig.locatorBarColor >= 0) return WaystoneConfig.locatorBarColor;
-            long seed = pos.getX() * 3129871L ^ pos.getZ() * 116129781L ^ pos.getY();
-            return Color.HSBtoRGB(new Random(seed).nextFloat(), 0.8f, 1f);
+            // Locator Lodestones uses "lodestone_" + GlobalPos as the vanilla waypoint identifier.
+            String world = switch (dimension) {
+                case 0 -> "minecraft:overworld";
+                case -1 -> "minecraft:the_nether";
+                case 1 -> "minecraft:the_end";
+                default -> "forge:dimension_" + dimension;
+            };
+            String id = "lodestone_ResourceKey[minecraft:dimension / " + world
+                + "] BlockPos{x="
+                + pos.getX()
+                + ", y="
+                + pos.getY()
+                + ", z="
+                + pos.getZ()
+                + "}";
+            int rgb = id.hashCode();
+            float[] hsv = Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null);
+            return Color.HSBtoRGB(hsv[0], hsv[1], 0.9f) & 0xFFFFFF;
         }
 
         void draw(Minecraft mc, int x, int y, float opacity) {

@@ -23,6 +23,7 @@ import net.blay09.mods.waystones.network.message.MessageJourneyMapWaypoint;
 import net.blay09.mods.waystones.network.message.MessagePinWaystone;
 import net.blay09.mods.waystones.network.message.MessageRenameWaystone;
 import net.blay09.mods.waystones.network.message.MessageRequestWaystones;
+import net.blay09.mods.waystones.network.message.MessageStoredCompasses;
 import net.blay09.mods.waystones.network.message.MessageTeleportEffect;
 import net.blay09.mods.waystones.network.message.MessageUnlearnWaystone;
 import net.blay09.mods.waystones.network.message.MessageWarpReturn;
@@ -82,5 +83,9 @@ public class NetworkHandler {
             MessageRequestWaystones.class,
             discriminator++,
             Side.SERVER);
+        channel.registerMessage((message, ctx) -> {
+            Waystones.proxy.setStoredCompasses(message);
+            return null;
+        }, MessageStoredCompasses.class, discriminator++, Side.CLIENT);
     }
 }
