@@ -1,16 +1,21 @@
 package net.blay09.mods.waystones.item;
 
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.blay09.mods.waystones.CompassTargets;
 import net.blay09.mods.waystones.Waystones;
 import net.blay09.mods.waystones.compat.LocatorInventory;
+import net.blay09.mods.waystones.compat.Luggage;
 import net.blay09.mods.waystones.network.NetworkHandler;
 import net.blay09.mods.waystones.network.message.MessageStoredCompasses;
 import net.blay09.mods.waystones.network.message.MessageStoredCompasses.Target;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryEnderChest;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -19,6 +24,7 @@ import net.minecraft.nbt.NBTTagList;
 
 import com.darkona.adventurebackpack.util.Wearing;
 
+import baubles.api.BaublesApi;
 import cpw.mods.fml.common.Loader;
 
 // The Ender Chest follows its owner across respawns. Keep one listener per chest and no player references.
@@ -26,6 +32,13 @@ public final class StoredCompasses {
 
     private static final Map<InventoryEnderChest, StoredCompasses> WATCHERS = new WeakHashMap<>();
     private static final boolean BACKPACKS = Loader.isModLoaded("adventurebackpack");
+    private static final boolean OK_BACKPACKS = Loader.isModLoaded("okbackpack");
+    private static final boolean EXPANDED = Loader.isModLoaded("Baubles|Expanded");
+    private static final boolean BAUBLES = EXPANDED || (OK_BACKPACKS && Loader.isModLoaded("Baubles"));
+    private static final Set<Luggage> LOADED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    // Baubles slots bypass vanilla slot comparisons. Backpack wrappers can save on either side.
+    private static final Map<ItemStack, StoredCompasses> WORN = Collections.synchronizedMap(new WeakHashMap<>());
 
     private boolean dirty = true;
     private boolean enabled;
@@ -36,6 +49,21 @@ public final class StoredCompasses {
     public static void changed(EntityPlayerMP player) {
         StoredCompasses watcher = WATCHERS.get(player.getInventoryEnderChest());
         if (watcher != null) watcher.dirty = true;
+    }
+
+    public static void backpackSaved(ItemStack backpack) {
+        StoredCompasses watcher = WORN.get(backpack);
+        if (watcher != null) watcher.dirty = true;
+    }
+
+    public static void track(Luggage luggage, boolean added) {
+        if (added) LOADED.add(luggage);
+        else LOADED.remove(luggage);
+        changed((EntityTameable) luggage);
+    }
+
+    public static void changed(EntityTameable luggage) {
+        if (luggage.getOwner() instanceof EntityPlayerMP owner) changed(owner);
     }
 
     static boolean refreshIfChanged(EntityPlayerMP player) {
@@ -66,8 +94,25 @@ public final class StoredCompasses {
             for (ItemStack stack : player.inventory.mainInventory) scan.visit(stack, 0, 0);
             if (BACKPACKS && player.getExtendedProperties("abp.property") != null)
                 scan.visit(Wearing.getWearingBackpack(player), 0, 0);
-            for (int i = 0; i < chest.getSizeInventory(); i++)
-                scan.visit(chest.getStackInSlot(i), LocatorInventory.ENDER_CHEST.mask, 0);
+            if (OK_BACKPACKS) {
+                for (ItemStack stack : player.inventory.armorInventory) scan.wornBackpack(stack);
+            }
+            IInventory baubles = BAUBLES ? BaublesApi.getBaubles(player) : null;
+            if (baubles != null) {
+                for (int i = 0; i < baubles.getSizeInventory(); i++) {
+                    ItemStack stack = baubles.getStackInSlot(i);
+                    if (stack == null) continue;
+                    if (stack.getItem() == Items.compass && EXPANDED && Waystones.getConfig().enableCompassBaubles)
+                        scan.visit(stack, LocatorInventory.BAUBLES.mask, 0);
+                    else if (OK_BACKPACKS && scan.wornBackpack(stack)) WORN.put(stack, this);
+                }
+            }
+            scan.inventory(chest, LocatorInventory.ENDER_CHEST.mask);
+            for (Luggage luggage : LOADED) {
+                EntityTameable entity = (EntityTameable) luggage;
+                if (!entity.isDead && entity.worldObj == player.worldObj && entity.getOwner() == player)
+                    scan.inventory(luggage.waystones$inventory(), LocatorInventory.LUGGAGE.mask);
+            }
         }
         if (reset || !message.targets.equals(previous.targets)) {
             NetworkHandler.channel.sendTo(message, player);
@@ -86,6 +131,19 @@ public final class StoredCompasses {
         Scan(EntityPlayerMP player, MessageStoredCompasses message) {
             this.player = player;
             this.message = message;
+        }
+
+        private void inventory(IInventory inventory, int mask) {
+            for (int i = 0; i < inventory.getSizeInventory() && remaining > 0; i++) {
+                remaining--;
+                visit(inventory.getStackInSlot(i), mask, 0);
+            }
+        }
+
+        private boolean wornBackpack(ItemStack stack) {
+            if (stack == null || LocatorInventory.of(stack.getItem()) != LocatorInventory.OK_BACKPACK) return false;
+            visit(stack, 0, 0);
+            return true;
         }
 
         private void visit(ItemStack stack, int mask, int depth) {
@@ -119,6 +177,11 @@ public final class StoredCompasses {
                 }
                 return;
             }
+            if (type == LocatorInventory.OK_BACKPACK) {
+                // Remembered slot templates can survive after the last compass is removed.
+                tag = tag.getCompoundTag("BackpackNBT")
+                    .getCompoundTag("BackpackInv");
+            }
             NBTTagList items = type == LocatorInventory.BACKPACK ? tag.getCompoundTag("wearableData")
                 .getTagList("inventory", 10) : tag.getTagList("Items", 10);
             for (int i = 0; i < items.tagCount() && remaining > 0; i++) read(items.getCompoundTagAt(i), mask, depth);
@@ -127,9 +190,13 @@ public final class StoredCompasses {
         private void read(NBTTagCompound tag, int mask, int depth) {
             remaining--;
             if (!tag.hasKey("tag", 10)) return;
-            Item item = Item.getItemById(tag.getShort("id"));
+            // OpenMods stores registry names instead of numeric item IDs.
+            Item item = tag.hasKey("id", 8) ? (Item) Item.itemRegistry.getObject(tag.getString("id"))
+                : Item.getItemById(tag.getShort("id"));
             if (item == null || (item != Items.compass && LocatorInventory.of(item) == null)) return;
-            visit(ItemStack.loadItemStackFromNBT(tag), mask, depth + 1);
+            ItemStack stack = new ItemStack(item, tag.getInteger("Count"), tag.getShort("Damage"));
+            stack.setTagCompound(tag.getCompoundTag("tag"));
+            visit(stack, mask, depth + 1);
         }
     }
 }

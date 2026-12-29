@@ -51,6 +51,7 @@ public class WaystoneConfig {
     public boolean setSpawnPoint;
     public boolean enableWaystoneCompasses;
     public boolean enableSpellbindingCloth;
+    public boolean enableCompassBaubles;
 
     public boolean globalNoCooldown;
     public boolean globalInterDimension;
@@ -455,6 +456,11 @@ public class WaystoneConfig {
             category,
             true,
             "Server setting. Right-click a named waystone with a compass to track it. Disabling this preserves existing bindings.");
+        enableCompassBaubles = config.getBoolean(
+            "enableCompassBaubles",
+            category,
+            true,
+            "Server setting. Wear waystone compasses in Baubles Expanded charm or amulet slots.");
         enableSpellbindingCloth = config.getBoolean(
             "enableSpellbindingCloth",
             category,
@@ -578,6 +584,7 @@ public class WaystoneConfig {
         config.nameBiomeWords = readStrings(buf);
         config.enableWaystoneCompasses = buf.isReadable() && buf.readBoolean();
         config.enableSpellbindingCloth = buf.isReadable() && buf.readBoolean();
+        config.enableCompassBaubles = buf.isReadable() && buf.readBoolean();
         return config;
     }
 
@@ -617,6 +624,7 @@ public class WaystoneConfig {
         writeStrings(buf, nameBiomeWords);
         buf.writeBoolean(enableWaystoneCompasses);
         buf.writeBoolean(enableSpellbindingCloth);
+        buf.writeBoolean(enableCompassBaubles);
     }
 
     private static String[] readStrings(ByteBuf buf) {

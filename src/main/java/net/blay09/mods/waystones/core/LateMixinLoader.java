@@ -21,6 +21,15 @@ public class LateMixinLoader implements ILateMixinLoader {
     public List<String> getMixins(Set<String> loadedMods) {
         List<String> mixins = new ArrayList<>();
         if (loadedMods.contains("adventurebackpack")) mixins.add("MixinBackpackProperty");
+        if (loadedMods.contains("OpenBlocks")) mixins.add("MixinEntityLuggage");
+        boolean expanded = loadedMods.contains("Baubles|Expanded");
+        boolean backpacks = loadedMods.contains("okbackpack") && (expanded || loadedMods.contains("Baubles"));
+        if (expanded || backpacks) mixins.add("MixinInventoryBaubles");
+        if (backpacks) mixins.add("MixinBackpackWrapper");
+        if (expanded) {
+            mixins.add("MixinSlotBauble");
+            mixins.add("MixinContainerPlayerExpanded");
+        }
         if (FMLLaunchHandler.side()
             .isClient()) {
             if (loadedMods.contains("journeymap")) mixins.add("MixinWaypointStore");

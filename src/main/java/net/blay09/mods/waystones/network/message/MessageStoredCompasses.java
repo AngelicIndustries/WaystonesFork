@@ -49,7 +49,7 @@ public class MessageStoredCompasses implements IMessage {
         for (int i = 0; i < count; i++) {
             targets.add(
                 new Target(
-                    buf.readUnsignedByte(),
+                    buf.readUnsignedShort(),
                     buf.readLong(),
                     ByteBufUtils.readUTF8String(buf),
                     ByteBufUtils.readUTF8String(buf)));
@@ -61,7 +61,7 @@ public class MessageStoredCompasses implements IMessage {
         buf.writeInt(dimension);
         buf.writeShort(targets.size());
         for (Target target : targets) {
-            buf.writeByte(target.inventories);
+            buf.writeShort(target.inventories);
             buf.writeLong(target.position);
             ByteBufUtils.writeUTF8String(buf, target.name);
             ByteBufUtils.writeUTF8String(buf, target.customName);

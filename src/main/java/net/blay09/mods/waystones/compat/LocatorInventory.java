@@ -15,7 +15,11 @@ public enum LocatorInventory {
         "com.darkona.adventurebackpack.item.ItemAdventureBackpack"),
     SHULKER("shulkerBoxes", "Et Futurum Requiem shulker boxes",
         "ganymedes01.etfuturum.blocks.itemblocks.ItemBlockShulkerBox"),
-    ENDER_CHEST("enderChest", "your Ender Chest", "");
+    ENDER_CHEST("enderChest", "your Ender Chest", ""),
+    LUGGAGE("openBlocksLuggage", "carried and deployed OpenBlocks Luggage", "openblocks.common.item.ItemLuggage"),
+    OK_BACKPACK("okBackpacks", "carried and worn OK Backpacks",
+        "ruiseki.okbackpack.common.block.BlockBackpack$ItemBackpack"),
+    BAUBLES("baubles", "Baubles Expanded slots", "");
 
     public final int mask = 1 << ordinal();
     private final String key;

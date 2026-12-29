@@ -9,6 +9,7 @@ import java.util.WeakHashMap;
 import javax.imageio.ImageIO;
 
 import net.blay09.mods.waystones.Waystones;
+import net.blay09.mods.waystones.compat.CompassBaubles;
 import net.blay09.mods.waystones.item.WaystoneCompass;
 import net.blay09.mods.waystones.util.BlockPos;
 import net.minecraft.client.Minecraft;
@@ -26,6 +27,8 @@ import net.minecraftforge.client.event.RenderItemInFrameEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
+import baubles.api.expanded.BaubleItemHelper;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 public class WaystoneCompassRenderer {
@@ -103,6 +106,8 @@ public class WaystoneCompassRenderer {
             EnumChatFormatting.GRAY
                 + I18n.format("tooltip.waystones:boundTo", EnumChatFormatting.DARK_AQUA + tag.getString("Name")));
         if (tag.getBoolean("Broken")) event.toolTip.add(I18n.format("waystones:waystoneBroken"));
+        else if (Loader.isModLoaded("Baubles|Expanded") && CompassBaubles.wearable(event.itemStack))
+            BaubleItemHelper.addSlotInformation(event.toolTip, CompassBaubles.TYPES);
     }
 
     public static IIcon icon(ItemStack stack) {

@@ -52,6 +52,8 @@ dependencies {
     compileOnly("industries.angelic.biomic:Biomic:8206dd9-snapshot:dev") { transitive = false }
     compileOnly("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.10-GTNH:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:AdventureBackpack2:1.5.4-GTNH:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:OpenModsLib:0.10.15:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Baubles-Expanded:2.3.2-GTNH:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:Backhand:1.9.2:dev") { transitive = false }
     compileOnly("com.mitchej123:supernova:0.1.2:api") { transitive = false }
 

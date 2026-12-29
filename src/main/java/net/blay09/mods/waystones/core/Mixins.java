@@ -8,6 +8,7 @@ public enum Mixins implements IMixins {
     WAYSTONES(new MixinBuilder()
         .addCommonMixins(
             "minecraft.MixinEntityPlayerMP",
+            "minecraft.MixinWorld",
             "minecraft.AccessorStructureComponent",
             "minecraftforge.AccessorDimensionManager",
             "minecraft.MixinStructureVillagePieces",
