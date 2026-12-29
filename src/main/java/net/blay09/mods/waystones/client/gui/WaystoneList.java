@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.blay09.mods.waystones.PlayerWaystoneData;
 import net.blay09.mods.waystones.Waystones;
+import net.blay09.mods.waystones.compat.ScrollAxis;
 import net.blay09.mods.waystones.util.ClientUtil;
 import net.blay09.mods.waystones.util.DimensionUtil;
 import net.blay09.mods.waystones.util.WaystoneEntry;
@@ -27,6 +28,7 @@ public class WaystoneList {
     private final int slotHeight;
     private final int gapHeight;
 
+    private final ScrollAxis scroll = new ScrollAxis();
     private float scrollAmount = 0;
     private float maxScroll = 0;
 
@@ -35,8 +37,7 @@ public class WaystoneList {
     final private int brightColor = 0xFFAAAAAA;
     final private int backgroundColor = 0x7F000000;
 
-    private int startClickX;
-    private int startClickY;
+    private int thumbGrab;
     private boolean isDragging;
 
     private final Gui parentGui;
@@ -54,14 +55,12 @@ public class WaystoneList {
         this.slotHeight = slotHeight;
         this.gapHeight = gapHeight;
         this.entries = entries;
-        this.startClickX = -1;
-        this.startClickY = -1;
-        this.isDragging = false;
         this.parentGui = parentGui;
         recalcScroll();
     }
 
     public void update() {
+        scroll.stop();
         pinnedNames = PlayerWaystoneData.getPinnedWaystoneNames(Minecraft.getMinecraft().thePlayer);
         for (GuiButtonWaystone btn : entries) {
             if (pinnedNames.contains(btn.realName)) {
@@ -95,28 +94,39 @@ public class WaystoneList {
         int thumbHeight = Math
             .min(Math.max((int) ((viewportHeight / (float) getContentHeight()) * trackHeight), 10), trackHeight);
 
-        float howMuchCanScroll = getContentHeight() - this.height;
-        float scrolledRatio = 0;
-        if (howMuchCanScroll <= 0) {
-            howMuchCanScroll = 0;
-        } else {
-            scrolledRatio = scrollAmount / howMuchCanScroll;
-        }
-        int thumbPositionY = (int) (this.y + (this.height - thumbHeight) * scrolledRatio);
-        int scrollbarPosX = this.x + this.width + this.padding;
+        scrollAmount = scroll.position(scrollAmount, maxScroll);
+        int travel = height - thumbHeight;
+        int thumbPositionY = y + (maxScroll > 0 ? Math.round(scrollAmount / maxScroll * travel) : 0);
+        int scrollbarPosX = x + width + padding;
+
+        if (!Mouse.isButtonDown(0) || travel == 0) {
+            isDragging = false;
+        } else if (isDragging) {
+            int offset = Math.max(0, Math.min(mouseY - thumbGrab - y, travel));
+            if (y + offset != thumbPositionY) {
+                scrollAmount = maxScroll * offset / travel;
+                thumbPositionY = y + offset;
+            }
+        } else if (mouseX >= scrollbarPosX && mouseX <= scrollbarPosX + scrollBarWidth
+            && mouseY >= thumbPositionY
+            && mouseY <= thumbPositionY + thumbHeight) {
+                scroll.stop();
+                isDragging = true;
+                thumbGrab = mouseY - thumbPositionY;
+            }
 
         // --- CLIP TO WIDGET BOUNDS ---
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         applyScissor();
 
-        float yOffset = this.y - scrollAmount;
+        int yOffset = this.y - Math.round(scrollAmount);
 
         for (int i = 0; i < entries.size(); i++) {
-            float entryY = yOffset + i * (slotHeight + gapHeight);
+            int entryY = yOffset + i * (slotHeight + gapHeight);
 
             GuiButtonWaystone entry = entries.get(i);
             entry.xPosition = this.x;
-            entry.yPosition = (int) entryY;
+            entry.yPosition = entryY;
             if (entryY + slotHeight < y || entryY > y + height) {
                 continue;
             }
@@ -159,36 +169,6 @@ public class WaystoneList {
             scrollBarWidth - 1,
             thumbHeight - 1,
             0xFFC0C0C0);
-
-        if (mouseX >= scrollbarPosX && mouseX <= scrollbarPosX + scrollBarWidth
-            && mouseY >= thumbPositionY
-            && mouseY <= thumbPositionY + thumbHeight) {
-            if (Mouse.isButtonDown(0)) {
-                if (!isDragging) {
-                    isDragging = true;
-                    startClickX = mouseX;
-                    startClickY = mouseY;
-                }
-            }
-        }
-        if (Mouse.isButtonDown(0) && isDragging) {
-            // scrollAmount += mouseY - startClickY;
-            float delta = mouseY - startClickY;
-
-            // Thumb fills the track when nothing can scroll; dividing by 0 would make scrollAmount NaN
-            howMuchCanScroll = this.height - thumbHeight;
-            if (howMuchCanScroll > 0) {
-                scrolledRatio = delta / howMuchCanScroll;
-                scrollAmount += (getContentHeight() - this.height) * scrolledRatio;
-            }
-
-            clampScroll();
-            startClickY = mouseY;
-        } else {
-            isDragging = false;
-            startClickX = -1;
-            startClickY = -1;
-        }
 
         // Detailed Waystone info
         int index = getHoveredButton(mouseX, mouseY);
@@ -244,17 +224,6 @@ public class WaystoneList {
             }
             ClientUtil.restoreGLColor(bakColor);
         }
-
-        if (Mouse.isButtonDown(0)) {
-            // Pass
-        } else {
-            while (Mouse.next()) {
-                int dwheel = ClientUtil.getMouseDwheel();
-                if (dwheel != 0) {
-                    handleScroll(mouseX, mouseY, dwheel);
-                }
-            }
-        }
     }
 
     public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
@@ -277,7 +246,7 @@ public class WaystoneList {
         if (!isMouseOver(mouseX, mouseY)) {
             return -1;
         }
-        int res = (int) ((mouseY - y + scrollAmount) / (slotHeight + this.gapHeight));
+        int res = (mouseY - y + Math.round(scrollAmount)) / (slotHeight + this.gapHeight);
         if (res >= this.entries.size()) {
             return -1;
         }
@@ -288,16 +257,11 @@ public class WaystoneList {
         if (!isMouseOver(mouseX, mouseY)) {
             return;
         }
-        if (dWheel < 0 && scrollAmount >= maxScroll) {
+        float step = -Integer.signum(dWheel) * slotHeight / 2f;
+        if (!scroll.wheel(scrollAmount, step, maxScroll)) {
+            scrollAmount += step;
             clampScroll();
-            return;
         }
-        if (dWheel > 0 && scrollAmount <= 0) {
-            clampScroll();
-            return;
-        }
-        scrollAmount -= (float) (Integer.signum(dWheel) * slotHeight) / 2;
-        clampScroll();
     }
 
     private boolean isMouseOver(int mouseX, int mouseY) {

@@ -13,8 +13,11 @@ import net.minecraftforge.common.config.ConfigElement;
 
 import com.google.common.collect.Lists;
 
+import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.client.IModGuiFactory;
 import cpw.mods.fml.client.config.GuiConfig;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.ModContainer;
 
 @SuppressWarnings("unused")
 public class GuiFactory implements IModGuiFactory {
@@ -35,6 +38,26 @@ public class GuiFactory implements IModGuiFactory {
     @Override
     public RuntimeOptionGuiHandler getHandlerFor(RuntimeOptionCategoryElement element) {
         return null;
+    }
+
+    // Follow the same factory as the Mods screen, including Carbon's optional Forge override.
+    static GuiScreen forWarpStone(GuiScreen parent) {
+        try {
+            ModContainer mod = Loader.instance()
+                .getIndexedModList()
+                .get(Waystones.MODID);
+            IModGuiFactory factory = mod == null ? null
+                : FMLClientHandler.instance()
+                    .getGuiFactoryFor(mod);
+            if (factory != null && !(factory instanceof GuiFactory)) {
+                Class<? extends GuiScreen> type = factory.mainConfigGuiClass();
+                if (type != null) return type.getConstructor(GuiScreen.class)
+                    .newInstance(parent);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            Waystones.LOG.warn("Could not open the registered config screen", error);
+        }
+        return new ConfigGui(parent);
     }
 
     public static class ConfigGui extends GuiConfig {

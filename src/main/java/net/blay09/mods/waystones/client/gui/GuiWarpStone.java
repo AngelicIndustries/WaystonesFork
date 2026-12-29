@@ -30,6 +30,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.common.config.Configuration;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 public class GuiWarpStone extends GuiScreen {
@@ -652,6 +653,17 @@ public class GuiWarpStone extends GuiScreen {
     }
 
     @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = ClientUtil.getMouseDwheel();
+        if (wheel != 0 && !Mouse.isButtonDown(0)) {
+            int mouseX = Mouse.getEventX() * width / mc.displayWidth;
+            int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+            waystoneList.handleScroll(mouseX, mouseY, wheel);
+        }
+    }
+
+    @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) {
         super.mouseClicked(mouseX, mouseY, mouseButton);
 
@@ -719,8 +731,8 @@ public class GuiWarpStone extends GuiScreen {
             this.configButtonSize,
             this.configButtonSize)) {
             ClientUtil.playButtonSound();
-            Minecraft.getMinecraft()
-                .displayGuiScreen(new GuiFactory.ConfigGui(this));
+            mc.displayGuiScreen(GuiFactory.forWarpStone(this));
+            return;
         }
 
         this.searchBar.mouseClicked(mouseX, mouseY, mouseButton);
